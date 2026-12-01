@@ -67,8 +67,8 @@ class Integrator:
         if n == 0:
             self._t2_cache = None
             return out
-        if fastkernels.AVAILABLE:
-            t2 = fastkernels.gravity(pos, mass, n, out, self._eps2, G)
+        t2 = fastkernels.call("gravity", pos, mass, n, out, self._eps2, G)
+        if t2 is not None:
             self._t2_cache = ((t2, pos[:n].copy(), mass[:n].copy())
                               if n >= 2 else None)
             return out

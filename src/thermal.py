@@ -96,9 +96,8 @@ def equilibrium_temperatures(world):
     albedo = np.array([world.bodies[i].material.albedo for i in range(n)],
                       dtype=np.float64)
 
-    if fastkernels.AVAILABLE:
-        flux_sum = fastkernels.absorbed_flux(world.pos, temps ** 4 * radius ** 2, n)
-    else:
+    flux_sum = fastkernels.call("absorbed_flux", world.pos, temps ** 4 * radius ** 2, n)
+    if flux_sum is None:
         delta = pos[:, None, :] - pos[None, :, :]
         dist2 = np.einsum("ijk,ijk->ij", delta, delta)
         # A body does not warm itself, and two bodies at the same point would

@@ -4,6 +4,7 @@ import sys
 
 import pygame
 
+from .. import fastkernels
 from ..render import palette, scale, widgets
 from ..render.camera import Camera
 from ..render.draw import ViewSettings, WorldRenderer
@@ -154,6 +155,10 @@ class App:
         self.ui.build(state, surface.get_size(), self.ctx)
         self.ui.draw(surface, state)
         self.ctx.present()
+        # A frame is on screen: the compiled kernels may now load in the
+        # background without delaying the first one (fastkernels.py).  An
+        # Event.set, so calling it every frame costs nothing.
+        fastkernels.go()
 
     def run(self):
         while self.state.running:

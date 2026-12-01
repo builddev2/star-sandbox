@@ -177,11 +177,12 @@ def _worst_tide(world, victims, attractors):
     star_victim = np.array([bodies[i].kind == KIND_STAR for i in vic])
     hole_attr = np.array([bodies[k].kind == KIND_BLACK_HOLE for k in attractors])
     tough = np.array([bodies[i].material.toughness for i in vic], dtype=np.float64)
-    if fastkernels.AVAILABLE:
-        best, a, b = fastkernels.worst_tide(
-            world.pos, world.radius, world.mass, tough, vi, star_victim, ak,
-            hole_attr, units.G, units.AU_M, units.QD_STRENGTH_SI,
-            units.QD_STRENGTH_EXP, units.AUD2_TO_MS2)
+    found = fastkernels.call(
+        "worst_tide", world.pos, world.radius, world.mass, tough, vi,
+        star_victim, ak, hole_attr, units.G, units.AU_M, units.QD_STRENGTH_SI,
+        units.QD_STRENGTH_EXP, units.AUD2_TO_MS2)
+    if found is not None:
+        best, a, b = found
         if a < 0:
             return 0.0, None, None
         return float(best), vic[a], attractors[b]

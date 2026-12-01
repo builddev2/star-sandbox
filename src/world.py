@@ -214,9 +214,8 @@ class World:
         candidate = np.asarray(candidate, dtype=np.float64)
         if n < 2:
             return candidate
-        if fastkernels.AVAILABLE:
-            nearest = fastkernels.nearest_distance(self.pos, n)
-        else:
+        nearest = fastkernels.call("nearest_distance", self.pos, n)
+        if nearest is None:
             pos = self.pos[:n]
             d = pos[:, None, :] - pos[None, :, :]
             dist = np.sqrt(np.einsum("ijk,ijk->ij", d, d))

@@ -25,6 +25,9 @@ DEFAULT_BUDGET_S = 0.012
 
 class Simulation:
     def __init__(self, world=None, seed=1234):
+        # Load the compiled kernels in the background; the numpy path runs
+        # until they are warm (fastkernels' docstring).
+        fastkernels.start()
         self.world = world if world is not None else scenarios.solar_system()
         self.integrator = Integrator(self.world.capacity)
         self.integrator.refresh(self.world)
@@ -94,11 +97,26 @@ class Simulation:
                 fast = self._fast_args()
             if fast is not False:
                 t0 = time.perf_counter()
-                steps, now, k, done, code, dt, t2 = fastkernels.run_substeps(
+                n = world.n
+                # The kernel steps the arrays in place; should it raise part
+                # way (fastkernels then switches itself off for good), put
+                # them back so the numpy path retakes the same substeps.
+                saved = (world.pos[:n].copy(), world.vel[:n].copy(),
+                         world.acc[:n].copy())
+                # Every scalar is cast: an int where warm-up compiled a float
+                # would compile a second signature, on this thread.
+                result = fastkernels.call(
+                    "run_substeps",
                     world.pos, world.vel, world.acc, world.mass, world.radius,
-                    world.contact_radius, world.n, world.time, self.integrator.k,
-                    done, days, self._next_burn_time, chunk, self._prev, t2,
-                    *fast)
+                    world.contact_radius, int(n), float(world.time),
+                    int(self.integrator.k), float(done), float(days),
+                    float(self._next_burn_time), int(chunk), self._prev,
+                    float(t2), *fast)
+                if result is None:
+                    world.pos[:n], world.vel[:n], world.acc[:n] = saved
+                    fast = False
+                    continue
+                steps, now, k, done, code, dt, t2 = result
                 world.time = now
                 self.integrator.k = k
                 self.integrator.dt = DT_BASE / 2 ** k
@@ -170,7 +188,7 @@ class Simulation:
         to ablate (ablation changes mass every substep)."""
         world = self.world
         n = world.n
-        if not fastkernels.AVAILABLE or n < 2:
+        if not fastkernels.ACTIVE or n < 2:
             return False
         bodies = world.bodies[:n]
         kinds = [b.kind for b in bodies]

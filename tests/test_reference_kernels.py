@@ -14,9 +14,21 @@ import math
 import numpy as np
 import pytest
 
-from src import collisions, destruction, materials, orbits, units
+from src import collisions, destruction, fastkernels, materials, orbits, units
 from src.body import KIND_BLACK_HOLE, KIND_STAR
 from src.world import World
+
+
+
+@pytest.fixture(autouse=True, params=["compiled", "numpy"])
+def kernel_path(request, monkeypatch):
+    """Every test here runs against both paths ``fastkernels`` can take."""
+    if request.param == "compiled" and not fastkernels.ACTIVE:
+        pytest.skip("compiled kernels not loaded")
+    if request.param == "numpy":
+        monkeypatch.setattr(fastkernels, "ACTIVE", False)
+    return request.param
+
 
 MATS = [m for m in materials.MATERIALS
         if m.key in ("iron", "rock", "rock_ice", "water", "ice", "gas")]

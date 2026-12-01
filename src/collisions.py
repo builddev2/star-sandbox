@@ -111,8 +111,9 @@ def find_collisions(world, prev_pos):
     radii = world.radius[:n]
     contact = world.contact_radius[:n]
 
-    if fastkernels.AVAILABLE:
-        rows, cols, vals = fastkernels.swept_hits(p0, p1, contact, n)
+    found = fastkernels.call("swept_hits", p0, p1, contact, n)
+    if found is not None:
+        rows, cols, vals = found
         if rows.size == 0:
             return []
         hit = np.arange(rows.size)

@@ -442,13 +442,14 @@ def dominant_attractors(world):
     vel = world.vel[:n]
     mass = world.mass[:n]
     heaviest = int(np.argmax(mass))
-    if fastkernels.AVAILABLE:
+    if fastkernels.ACTIVE:
         from_primary = pos - pos[heaviest]
         a = np.sqrt(np.einsum("ij,ij->i", from_primary, from_primary))
         hill = units.hill_radius(mass, mass[heaviest], a)
-        idx = fastkernels.dominant_attractors(world.pos, world.vel, world.mass,
-                                              hill, heaviest, n, G)
-        return [None if k < 0 else k for k in idx.tolist()]
+        idx = fastkernels.call("dominant_attractors", world.pos, world.vel,
+                               world.mass, hill, heaviest, n, G)
+        if idx is not None:
+            return [None if k < 0 else k for k in idx.tolist()]
 
     # [i, j]: candidate j seen from body i, exactly as dominant_attractor(i).
     dx = pos[None, :, 0] - pos[:, None, 0]
