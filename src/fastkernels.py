@@ -114,10 +114,15 @@ def _precompile():
 
 
 def _background():
-    if not _cache_is_warm():
-        _precompile()
-    _go.wait(GO_TIMEOUT_S)
-    _load()
+    # Whatever happens, ``_done`` ends up set (``_load`` and ``fail`` both
+    # set it), so ``warm_up`` never waits on a thread that died.
+    try:
+        if not _cache_is_warm():
+            _precompile()
+        _go.wait(GO_TIMEOUT_S)
+        _load()
+    except BaseException as exc:
+        fail(exc)
 
 
 def go():
