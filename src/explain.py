@@ -183,9 +183,9 @@ class Report:
     action: str
     #: The edited body first, then the ripple, most-moved first.
     changes: tuple
-    #: Plain sentences.  Filled in by ``_why`` (Task 3).
+    #: Plain sentences.  Filled in by ``_why``.
     why: tuple = ()
-    #: (general, substituted) pairs.  Filled in by ``_maths`` (Task 4).
+    #: (general, substituted) pairs.  Filled in by ``_maths``.
     maths: tuple = ()
 
 

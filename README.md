@@ -121,7 +121,7 @@ Buttons and keys are never two implementations of the same feature: a control
 describes itself and names an action, and that action is the method the key
 already called. `tests/test_ui.py` asserts every shortcut has a button.
 
-Design notes and the implementation plan are in `docs/superpowers/`.
+Design notes are in `docs/superpowers/specs/`; the implementation plans are in git history.
 
 ## Known gaps
 

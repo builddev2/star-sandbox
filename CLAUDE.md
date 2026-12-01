@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-python selftest.py                      # whole suite (1427 tests, ~4:00) -- give Bash timeout: 300000
+python selftest.py                      # whole suite (1425 tests, ~1:30) -- give Bash timeout: 300000
 python -m pytest tests/test_orbits.py    # one file
 python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one test
 python -m src.app.main                  # run the app
@@ -14,7 +14,7 @@ python -c "from src.app.main import probe; probe()"   # report what SDL actually
 # saves live in saves/slot{1,2,3}.json beside run.command (gitignored)
 ```
 
-The full suite outruns the Bash tool's 120 s default; `.claude/settings.json` raises the
+The full suite can outrun the Bash tool's 120 s default on a loaded machine; `.claude/settings.json` raises the
 default to 300 s, and any subagent brief that ends in "run the suite" should still say so.
 Use single test files for the inner loop (`tests/test_maneuver.py` runs in under a second).
 Property tests use **Hypothesis** (in `requirements.txt`); every one is deterministic
@@ -140,7 +140,8 @@ the transport bar at `config.min_internal(3)`, which leaves room for six rows an
 ## Docs
 
 `docs/ARCHITECTURE.md` holds the long form of every invariant and design decision above.
-`docs/superpowers/specs/` holds the design (Addendum A covers the clickable interface), and
-`docs/superpowers/plans/` the implementation plans with their global constraints. Module
+`docs/superpowers/specs/` holds the design, one spec per feature; the clickable interface is
+"Addendum A" at the end of `docs/superpowers/specs/2026-08-18-solar-system-sandbox-design.md`.
+The implementation plans were deleted after 50dc9c3 and live only in git history. Module
 docstrings carry the reasoning for most decisions and are worth reading before changing
 the code under them.
