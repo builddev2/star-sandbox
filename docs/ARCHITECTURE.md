@@ -83,10 +83,12 @@ or fast time scales.
   was a fifth of the binding energy, and two Suns released from rest at contact --
   which arrive at only their mutual escape speed -- shattered. Below that size the fit
   is untouched. `tests/test_kind_invariant.py` checks the property from 1e-12 to
-  100 M☉: a touching pair at rest, struck head-on, never disrupts. (Measured while
-  fixing this, and not changed: a pair *started* in contact can still pass through
-  each other inside one coarse substep, because `k` climbs one notch per call, and
-  arrive far above escape speed; that is the adaptive timestep's business.)
+  100 M☉: a touching pair at rest, struck head-on, never disrupts.
+  `tests/test_contact_approach.py` checks the same through `Simulation.advance`: a pair
+  released from rest (touching, overlapping or a little apart) arrives at no more than
+  its escape speed. It used to arrive at up to 74 times it, because the block level
+  refined one notch per call and the first steps were far longer than the pair's
+  dynamical time (see Velocity Verlet below).
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and
@@ -320,8 +322,14 @@ or fast time scales.
   the planet's shadow cut across it, the near half in front.
 - **Velocity Verlet, not RK4** (`integrator.py`). Symplectic: bounded oscillatory energy
   error rather than the secular inward spiral RK4 gives over thousands of orbits. dt is
-  restricted to `DT_BASE / 2**k` — a continuously varying dt destroys symplecticity — and
-  `k` moves at most one notch per frame so it cannot chatter.
+  restricted to `DT_BASE / 2**k` — a continuously varying dt destroys symplecticity. `k`
+  is chosen every substep: it **refines at once** to what the tightest pair needs, and
+  coarsens at most one notch per call so it cannot chatter. Refinement is not
+  rate-limited because a step far longer than a pair's dynamical time is wrong, not
+  merely coarse: a Throw, an edit or a loaded save can leave two bodies touching while
+  the level is set for planets, and climbing one notch a call, two Suns touching at rest
+  (dynamical time 0.04 days, first step 0.5 days) leapt into each other inside one
+  Verlet step, were measured at 74 times their escape speed, and shattered.
 - **The physics wall-clock budget is not optional** (`sim.py`, `DEFAULT_BUDGET_S`). At ten
   years per second the integrator wants thousands of substeps per frame; without the cap
   the window stops responding. It degrades to slow motion and the HUD reports `last_ratio`.

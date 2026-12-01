@@ -52,15 +52,24 @@ def test_neptune_year_is_165_years():
     assert years == pytest.approx(164.8, rel=0.005)
 
 
-def test_choose_k_moves_at_most_one_notch():
+def test_choose_k_refines_at_once_and_coarsens_one_notch_at_a_time():
+    """Refining is never rate-limited (a too-long step lets a tight pair leap
+    through itself); coarsening is, so the level cannot chatter."""
     world = scenarios.solar_system(moons=True)
     integrator = Integrator(world.capacity)
     integrator.refresh(world)
-    previous = integrator.k
+    fine = integrator.choose_k(world)
+    assert fine > 3 + 1, "the moons must want more than one notch finer"
+    assert integrator.choose_k(world) == fine, "the first call already reached the level the moons want"
+
+    planets = scenarios.solar_system(moons=False)
+    previous = fine
     for _ in range(20):
-        k = integrator.choose_k(world)
-        assert abs(k - previous) <= 1
+        k = integrator.choose_k(planets)
+        assert previous - 1 <= k <= previous
         previous = k
+    assert previous < fine - 1, "the planets alone must want a coarser step"
+    assert integrator.choose_k(planets) == previous, "and it settles there"
 
 
 def test_timestep_is_always_a_power_of_two_fraction():
