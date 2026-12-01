@@ -22,17 +22,25 @@ or fast time scales.
 - **Mass and density are set; radius is always derived** (`src/edits.py`). There is no
   code path allowed to produce an inconsistent mass/radius/density triple. Kind follows
   mass: crossing `units.STAR_MASS_THRESHOLD` ignites a body, dropping below extinguishes it.
+  **`edits.adopt_kind` is the only writer of kind after a body exists.** It sets the kind,
+  the temperature that kind pins, and `contact_radius` together. `_refresh_kind`,
+  `collapse`, `set_mass`, `set_density`, `set_material`, a merge, a graze, cratering
+  ejecta, fragment creation, ablation, a throw and `save.from_data` all go through it.
+  A merge that only wrote `kind = star` left the new star at the 300 K the rocks had;
+  the three edit setters left `contact_radius` behind a grown radius; a thrown star or
+  hole started at the 2.7 K background. One owner is what makes those the same bug.
 - **`World.contact_radius` is not `World.radius`.** Every collision *outcome* the physics
   computes (energy, impact parameter, disruption threshold, fragment count, ...) uses the
   true `radius`. Only the yes/no question "did these two touch" in `find_collisions` uses
   `contact_radius`, which the app layer refreshes once a frame from what the camera actually
   draws (`render/scale.contact_radii_au`, `World.clamp_contact_radii`) — otherwise a shot
   aimed at what is on screen misses whatever the drawn-radius floor inflated. A mutation of
-  `radius` (merge, graze, accretion, ablation) must reset `contact_radius` to match, so it is
-  never left below true size in the substeps before the next frame's refresh.
+  `radius` (merge, graze, accretion, ablation, an edit) must reset `contact_radius` to match,
+  through `edits.adopt_kind`, so it is never left below true size in the substeps before
+  the next frame's refresh.
 - **A black hole's radius is its Schwarzschild radius**, `2GM/c^2`, not a density
   derivation — `units.schwarzschild_radius`. Collapse is one-way: `edits._refresh_kind`
-  returns early for a black hole, so a hole that loses mass is a smaller hole, never a
+  keeps a black hole a black hole, so a hole that loses mass is a smaller hole, never a
   star again. Kind still follows mass for everything else, and `units.COLLAPSE_MASS_THRESHOLD`
   (150 solar masses) is both the top of the mass scrub and where nature stops making stars.
 - **A black hole is drawn and aimed at through `render/scale.visual_radii`, never
@@ -59,8 +67,10 @@ or fast time scales.
 - **A fragment is debris only below `units.STAR_MASS_THRESHOLD`.** A piece heavy enough to
   ignite is a star at `units.star_temperature`, and a piece past `units.COLLAPSE_MASS_THRESHOLD`
   is a black hole whose radius is the horizon. Shatter, cratering ejecta and tidal debris all
-  go through `collisions.piece_of`. Labelling every piece debris turned a shattered sun into
-  half-solar-mass "debris" sitting at the temperature cap.
+  go through `collisions.piece_of`, and the body is then handed to `edits.adopt_kind`
+  so the kind and the pinned temperature have the same owner as every other change.
+  Labelling every piece debris turned a shattered sun into half-solar-mass "debris"
+  sitting at the temperature cap.
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and
@@ -79,7 +89,8 @@ or fast time scales.
   actually due; a per-substep Python loop over 200 bodies would eat the wall-clock budget
   many times over. **`refresh()` recomputes it**, which is why every path that edits a
   plan calls through there.
-- **A craft is a one-way kind, like a black hole** (`edits._refresh_kind`). No amount of
+- **A craft is a one-way kind, like a black hole** (`edits._refresh_kind` keeps it one,
+  through `adopt_kind`). No amount of
   mass scrubbing ignites a spacecraft. It also offers **no Edit rows at all**
   (`edits.edit_fields` returns `()`): `SPACECRAFT` is 2.7 g/cm3 but a 37 m hull at any
   real craft mass derives 0.003..0.2, so the density readout would be nonsense, `set_mass`
@@ -113,8 +124,10 @@ or fast time scales.
   `units.star_temperature(mass)` and a black hole's is its Hawking temperature;
   neither relaxes, neither is editable, and `edits.set_temperature` refuses both
   even though the panel already omits the row — the panel is not the only caller.
-  `edits._refresh_kind` and `edits.collapse` write the pinned value the moment a
-  body changes kind, so the array is never a frame behind what the body is.
+  `edits.adopt_kind` writes the pinned value the moment a body changes kind — from
+  `_refresh_kind`, `collapse`, a merge, a throw or a load — so the array is never a
+  frame behind what the body is. The same call is what keeps `contact_radius` with
+  the radius.
 - **A locked field is refused in `edits.py`, not in the panel.** `Body.locked_fields`
   is a frozenset of the same names `edits.edit_fields` returns, and every setter
   (`set_mass`, `set_density`, `set_temperature`, `set_spin`, `set_disk`,
@@ -208,7 +221,10 @@ or fast time scales.
   `rings` have to be real bools, because `bool("false")` is `True`. Kind is
   then loaded as saved, never re-derived from mass (a hole and a craft are
   one-way); temperature is loaded as saved and **not** settled (it is state,
-  and a planet he heated on purpose must still be hot). `sim.refresh()` follows,
+  and a planet he heated on purpose must still be hot). The load still calls
+  `edits.adopt_kind` with that saved kind: for a star or a hole the pinned
+  temperature it writes is the one the file was required to hold, and a
+  planet's temperature is left as it was. `sim.refresh()` follows,
   as after any membership change. `World.rekey` is how the loader restores ids
   and the id counter.
 - **The camera is saved as `au_across`, never `log_zoom`.** `log_zoom` is pixels

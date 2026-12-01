@@ -446,6 +446,10 @@ class LaunchTool(TargetLock, Tool):
         if kind == KIND_BLACK_HOLE:
             body.spin = DEFAULT_BLACK_HOLE_SPIN
             body.disk = DEFAULT_BLACK_HOLE_DISK
+        # add() leaves a thrown star or hole at the microwave background.
+        # adopt_kind pins the temperature that kind is fixed at, and keeps
+        # contact_radius with the radius just written.
+        edits.adopt_kind(world, world.index_of(body.id), kind)
         state.select(body.id)
         state.sim.refresh()
 

@@ -135,23 +135,53 @@ def ignition_ratio(world, index):
 
 # --- writing ----------------------------------------------------------------------
 
-def _refresh_kind(world, index):
-    """Kind follows mass -- except that collapse is one-way, and so is a craft."""
+def adopt_kind(world, index, kind):
+    """The only writer of a body's kind after it has been created.
+
+    Kind, the temperature that kind pins, and the contact radius are one
+    fact.  Writing the kind alone leaves a star at a planet's 300 K, or a
+    contact radius smaller than the body it was stretched from.  Mass,
+    radius, material, spin and locks stay with the caller: this function
+    does not decide them.
+    """
     body = world.bodies[index]
-    if body.kind in (KIND_BLACK_HOLE, KIND_CRAFT):
-        # Nothing un-collapses, and no amount of mass turns a shuttle into a
-        # star.  A craft is what it is.
+    body.kind = kind
+    mass = float(world.mass[index])
+    if kind == KIND_STAR:
+        # Pinned immediately, not on the next thermal step, so the readout can
+        # never show a star at a planet's temperature.
+        world.temperature[index] = units.star_temperature(mass)
+    elif kind == KIND_BLACK_HOLE:
+        world.temperature[index] = units.hawking_temperature_k(mass)
+    world.contact_radius[index] = float(world.radius[index])
+
+
+def _refresh_kind(world, index):
+    """Kind follows mass -- except that collapse is one-way, and so is a craft.
+
+    Every branch ends in ``adopt_kind``, including the ones that keep the
+    kind they already have, so a radius change cannot leave ``contact_radius``
+    behind.
+    """
+    body = world.bodies[index]
+    if body.kind == KIND_BLACK_HOLE:
+        # Nothing un-collapses.  The call still re-pins the Hawking temperature
+        # and the contact radius, which a mass edit has just moved.
+        adopt_kind(world, index, KIND_BLACK_HOLE)
+        return
+    if body.kind == KIND_CRAFT:
+        # No amount of mass turns a shuttle into a star.  A craft is what it is.
+        adopt_kind(world, index, KIND_CRAFT)
         return
     mass = float(world.mass[index])
     if mass >= units.COLLAPSE_MASS_THRESHOLD:
         collapse(world, index)
     elif mass >= units.STAR_MASS_THRESHOLD:
-        body.kind = KIND_STAR
-        # Pinned immediately, not on the next thermal step, so the readout can
-        # never show a star at a planet's temperature.
-        world.temperature[index] = units.star_temperature(mass)
+        adopt_kind(world, index, KIND_STAR)
     elif body.kind == KIND_STAR:
-        body.kind = KIND_PLANET
+        adopt_kind(world, index, KIND_PLANET)
+    else:
+        adopt_kind(world, index, body.kind)
 
 
 def set_mass(world, index, mass):
@@ -170,8 +200,7 @@ def set_mass(world, index, mass):
     if body.kind == KIND_BLACK_HOLE:
         world.mass[index] = mass
         world.radius[index] = units.schwarzschild_radius(mass)
-        world.contact_radius[index] = world.radius[index]
-        world.temperature[index] = units.hawking_temperature_k(mass)
+        adopt_kind(world, index, KIND_BLACK_HOLE)
         return
 
     density = body_density(world, index)
@@ -229,7 +258,6 @@ def collapse(world, index):
     body = world.bodies[index]
     if body.kind == KIND_BLACK_HOLE:
         return
-    body.kind = KIND_BLACK_HOLE
     body.material = materials.SINGULARITY
     body.rings = False
     body.spin = DEFAULT_BLACK_HOLE_SPIN
@@ -237,8 +265,7 @@ def collapse(world, index):
     # The trail was drawn in the old material's colour and at the old size.
     body.trail.clear()
     world.radius[index] = units.schwarzschild_radius(float(world.mass[index]))
-    world.contact_radius[index] = world.radius[index]
-    world.temperature[index] = units.hawking_temperature_k(float(world.mass[index]))
+    adopt_kind(world, index, KIND_BLACK_HOLE)
 
 
 def set_density(world, index, density):
@@ -259,6 +286,7 @@ def set_density(world, index, density):
         # set_material.
         body.look = None
     body.material = new_material
+    adopt_kind(world, index, body.kind)
 
 
 def set_material(world, index, material):
@@ -272,6 +300,7 @@ def set_material(world, index, material):
     body.material = material
     world.radius[index] = units.radius_from_mass_density(
         float(world.mass[index]), material.density)
+    adopt_kind(world, index, body.kind)
 
 
 def cycle_material(world, index, step=1):

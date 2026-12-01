@@ -253,11 +253,19 @@ def merge(world, c):
     world.vel[i] = momentum / total
     world.mass[i] = total
 
+    # Heat is conserved the way momentum is: the pair's own warmth mixes by
+    # mass, and the impact adds its own on top.  A star or a hole does not
+    # keep it — adopt_kind pins the temperature those kinds are fixed at,
+    # which is how a merge that crosses the ignition line used to leave a
+    # star sitting at 300 K.
+    warm = min(mixed + heat, units.MAX_TEMPERATURE_K)
+
     if survivor.kind == KIND_BLACK_HOLE:
         # Radius follows the horizon, not a mass-weighted density.  The mass
         # ceiling does not apply here: eating is how every hole above the
         # stellar range was actually made.
         world.radius[i] = units.schwarzschild_radius(total)
+        edits.adopt_kind(world, i, KIND_BLACK_HOLE)
     else:
         world.radius[i] = units.radius_from_mass_density(total, density)
         if total >= units.COLLAPSE_MASS_THRESHOLD:
@@ -267,18 +275,13 @@ def merge(world, c):
             # heavier than nature allows.
             edits.collapse(world, i)
         elif total >= units.STAR_MASS_THRESHOLD:
-            survivor.kind = KIND_STAR
-        elif survivor.kind == KIND_DEBRIS and total >= units.EARTH_MASS * 0.01:
-            survivor.kind = KIND_PLANET
-
-    # Reset rather than leave stale: contact_radius must never sit below the
-    # true radius it is stretched from, and the render layer only refreshes
-    # it once a frame.
-    world.contact_radius[i] = world.radius[i]
-
-    # Heat is conserved the way momentum is: the pair's own warmth mixes by
-    # mass, and the impact adds its own on top.
-    world.temperature[i] = min(mixed + heat, units.MAX_TEMPERATURE_K)
+            edits.adopt_kind(world, i, KIND_STAR)
+        else:
+            world.temperature[i] = warm
+            kind = (KIND_PLANET
+                    if survivor.kind == KIND_DEBRIS and total >= units.EARTH_MASS * 0.01
+                    else survivor.kind)
+            edits.adopt_kind(world, i, kind)
 
     world.remove(j)
     # remove() swap-removes, so i may no longer be the survivor's row.
@@ -414,8 +417,6 @@ class CollisionResolver:
         world.mass[i], world.mass[j] = new_mi, new_mj
         world.radius[i] = units.radius_from_mass_density(new_mi, di)
         world.radius[j] = units.radius_from_mass_density(new_mj, dj)
-        world.contact_radius[i] = world.radius[i]
-        world.contact_radius[j] = world.radius[j]
 
         # Solved directly rather than corrected after the fact: this is the
         # unique (vel_i, vel_j) pair whose difference is new_dv and whose
@@ -441,6 +442,10 @@ class CollisionResolver:
             heat = thermal.impact_heating(world.bodies[k].material, q_r)
             world.temperature[k] = min(float(world.temperature[k]) + heat,
                                        units.MAX_TEMPERATURE_K)
+            # After the heat, so a body that just ignited does not keep it:
+            # adopt_kind pins a star and still catches contact_radius up to
+            # the new radius for a body that stayed a planet.
+            edits._refresh_kind(world, k)
 
         return i, j
 
@@ -502,8 +507,11 @@ class CollisionResolver:
         remaining = total - ejecta_total
         world.mass[idx] = remaining
         world.radius[idx] = units.radius_from_mass_density(remaining, density)
-        world.contact_radius[idx] = world.radius[idx]
         world.vel[idx] = (total * survivor_vel - ejecta_momentum) / remaining
+        # Kind follows the mass that left.  Up to a fifth of a barely-stellar
+        # remnant can drop it back below ignition, and contact_radius has to
+        # follow the new radius either way.
+        edits._refresh_kind(world, idx)
 
         material = world.bodies[idx].material
         event_id = self._next_event_id
@@ -511,16 +519,21 @@ class CollisionResolver:
         until = world.time + IMMUNITY_RADII * r_total / max(v_esc, 1e-12)
         for k in range(count):
             mass = float(masses[k])
-            kind, piece_material, piece_radius, piece_temperature = piece_of(
-                mass, density, material, float(world.temperature[idx]))
+            fallback = float(world.temperature[idx])
+            kind, piece_material, piece_radius, _pinned = piece_of(
+                mass, density, material, fallback)
+            # The fallback is the impact's heat.  adopt_kind replaces it when
+            # the piece is heavy enough to be a star or a hole, and leaves it
+            # for debris.
             body = world.add(
                 "Ejecta", piece_material, mass, piece_radius,
                 positions[k], velocities[k],
                 kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=piece_temperature,
+                temperature=fallback,
             )
             if body is None:
                 break
+            edits.adopt_kind(world, world.index_of(body.id), kind)
             body.event_id = event_id
             body.no_collide_until = until
         return idx
@@ -569,16 +582,19 @@ class CollisionResolver:
         made = []
         for m in range(count):
             frag_mass = float(masses[m])
-            kind, piece_material, piece_radius, piece_temperature = piece_of(
+            kind, piece_material, piece_radius, _pinned = piece_of(
                 frag_mass, density, material, parent_temperature)
+            # parent_temperature is what the piece inherits.  adopt_kind
+            # replaces it when the piece is a star or a hole.
             body = world.add(
                 "Debris", piece_material, frag_mass, piece_radius,
                 positions[m], velocities[m],
                 kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=piece_temperature,
+                temperature=parent_temperature,
             )
             if body is None:
                 break
+            edits.adopt_kind(world, world.index_of(body.id), kind)
             body.event_id = event_id
             body.no_collide_until = until
             made.append(world.index_of(body.id))
@@ -671,16 +687,17 @@ class CollisionResolver:
         made = []
         for k in range(count):
             mass = float(masses[k])
-            kind, piece_material, piece_radius, piece_temperature = piece_of(
+            kind, piece_material, piece_radius, _pinned = piece_of(
                 mass, density, material, fragment_temperature)
             body = world.add(
                 "Fragment", piece_material, mass, piece_radius,
                 positions[k], velocities[k],
                 kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=piece_temperature,
+                temperature=fragment_temperature,
             )
             if body is None:
                 break
+            edits.adopt_kind(world, world.index_of(body.id), kind)
             body.event_id = event_id
             body.no_collide_until = world.time + IMMUNITY_RADII * r_big / max(v_esc, 1e-12)
             made.append(world.index_of(body.id))

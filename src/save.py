@@ -22,7 +22,9 @@ this build will load.
 **Temperature is loaded as saved and not settled.**  It is state, and a
 planet he heated on purpose must still be hot when he comes back.  A star
 or a hole whose saved temperature is not the pinned one is refused rather
-than quietly corrected, for the same reason.
+than quietly corrected.  The load then calls ``edits.adopt_kind``, which
+rewrites a star or a hole to that pinned value and leaves every other
+temperature untouched.
 """
 
 import math
@@ -31,7 +33,8 @@ from datetime import datetime
 
 from . import materials, units
 from .body import KIND_BLACK_HOLE, KIND_CRAFT, KIND_DEBRIS, KIND_PLANET, KIND_STAR
-from .edits import BLACK_HOLE_EDIT_FIELDS, PLANET_EDIT_FIELDS, STAR_EDIT_FIELDS
+from .edits import (BLACK_HOLE_EDIT_FIELDS, PLANET_EDIT_FIELDS, STAR_EDIT_FIELDS,
+                    adopt_kind)
 from .maneuver import Maneuver
 
 #: Bump when the file layout changes.  A file with any other version is
@@ -305,9 +308,20 @@ def from_data(data, world):
     world.clear()
     world.time = time
     for p in parsed:
+        # A star or a hole does not keep the temperature it is added with.
+        # adopt_kind writes the pinned one, which validation has already
+        # required the file to hold.  Passing the background here means a
+        # load that skips that call comes back at 2.7 K.  A planet, a craft
+        # and a piece of debris keep the saved temperature.
+        temperature = p["temperature"]
+        if p["kind"] in (KIND_STAR, KIND_BLACK_HOLE):
+            temperature = None
         body = world.add(p["name"], p["material"], p["mass"], p["radius"],
                          p["pos"], p["vel"], kind=p["kind"], seed=p["seed"],
-                         temperature=p["temperature"])
+                         temperature=temperature)
+        # Captured before the id is rewritten.  index_of still knows the id
+        # add() just minted, and rekey has not run yet.
+        index = world.n - 1
         body.id = p["id"]
         body.born_day = p["born_day"]
         body.event_id = p["event_id"]
@@ -319,6 +333,11 @@ def from_data(data, world):
         body.locked_fields = p["locked_fields"]
         body.fuel_dv = p["fuel_dv"]
         body.plan = p["plan"]
+        # Kind was stored as saved.  This is the same owner every other kind
+        # write uses: for a valid file the pinned temperature it rewrites is
+        # the one the file already held, and contact_radius catches up to the
+        # loaded radius.  A planet's temperature is left alone.
+        adopt_kind(world, index, p["kind"])
     world.rekey(next_id)
 
     present = set(ids)

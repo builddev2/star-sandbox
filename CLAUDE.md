@@ -59,9 +59,9 @@ Physics and state
 - **Units are AU, solar masses, days.** `src/units.py` is the only place `G` or a conversion factor is defined.
 - **Never hold an array index across a frame.** `World.remove` swap-removes; store `body.id`, resolve with `World.index_of(id)` (`None` when gone).
 - **Every mutation of mass, radius or membership is followed by `Simulation.refresh()`**, or cached accelerations go stale.
-- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass across `units.STAR_MASS_THRESHOLD`.
-- **`World.contact_radius` is not `World.radius`.** Only `find_collisions`' did-they-touch test uses `contact_radius` (refreshed each frame from what is drawn); every outcome uses true `radius`. Any radius mutation resets `contact_radius` to match.
-- **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`edits._refresh_kind` returns early for a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
+- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass across `units.STAR_MASS_THRESHOLD`. Every kind change after creation goes through `edits.adopt_kind`, which writes the kind, the pinned temperature and `contact_radius` together.
+- **`World.contact_radius` is not `World.radius`.** Only `find_collisions`' did-they-touch test uses `contact_radius` (refreshed each frame from what is drawn); every outcome uses true `radius`. Any radius mutation resets `contact_radius` to match, through `adopt_kind`.
+- **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`edits._refresh_kind` keeps a hole a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
 - **A black hole is drawn, picked and contact-refreshed through `render/scale.visual_radii`**; physics never reads it.
 - **A black hole always takes the `i` slot in `find_collisions`** and always accretes: no graze, fragments or ejecta.
 - **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m). Past the rocky-target fit the threshold is at least the uniform-sphere binding energy `(3/5)GM/R`, so a low-velocity contact merges. A fragment at or above `STAR_MASS_THRESHOLD` is a star (and past `COLLAPSE_MASS_THRESHOLD` a black hole), never debris.
@@ -74,7 +74,7 @@ Physics and state
 
 Temperature
 - **Temperature is state** (`World.temperature`). Every path that creates a body (`World.add`, every collision outcome, every tidal fragment) must set one.
-- **`thermal.pinned_temperature` decides who is free.** Stars and holes are pinned and not editable; `edits.set_temperature` refuses them; `_refresh_kind` and `collapse` write the pinned value at the kind change.
+- **`thermal.pinned_temperature` decides who is free.** Stars and holes are pinned and not editable; `edits.set_temperature` refuses them; `adopt_kind` (via `_refresh_kind`, `collapse`, merges, throws and loads) writes the pinned value at the kind change.
 - **`thermal.advance` runs once a frame, never per substep** (O(n²)).
 - **A locked field is refused in `edits.py`, not the panel.** Each setter checks only its **own** field in `Body.locked_fields`. Locks don't stop `collapse`, merges, ablation or pinned writes. `thermal.advance` skips a `"temp"`-locked body, checked after the pinned branch. Locks aren't inherited; Restart (`F5`) drops them all.
 
