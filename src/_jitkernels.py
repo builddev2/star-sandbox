@@ -379,10 +379,13 @@ def dominant_attractors(pos, vel, mass, hill, heaviest, n, g):
     return out
 
 
-def warm():
+def warm(should_stop=lambda: False):
     """Compile (or load from cache) every kernel by calling it once on a tiny
     world, with arguments of exactly the types the call sites pass -- so the
     first real call never compiles on the main thread.
+
+    ``should_stop`` is asked before each kernel; when it says so, warm-up
+    returns False at once (``fastkernels`` stopping for interpreter exit).
     ``tests/test_fastkernels.py`` checks no kernel gains a second signature.
     """
     cap = 4
@@ -395,22 +398,37 @@ def warm():
     prev = np.zeros((cap, 2))
     n = 2
     gravity(pos, mass, n, acc, 1e-12, 3e-4)
+    if should_stop():
+        return False
     min_pair_t2(pos, mass, n, 3e-4)
+    if should_stop():
+        return False
     swept_hits(prev[:n], pos[:n], contact[:n], n)
     vic = np.array([1], dtype=np.int64)
     att = np.array([0], dtype=np.int64)
     flags = np.array([False], dtype=np.bool_)
+    if should_stop():
+        return False
     worst_tide(pos, radius, mass, np.array([1.0]), vic, flags, att, flags,
                3e-4, 1.5e11, 1.0, -0.36, 1.0)
+    if should_stop():
+        return False
     nearest_distance(pos, n)
+    if should_stop():
+        return False
     absorbed_flux(pos, np.array([1.0, 0.0]), n)
+    if should_stop():
+        return False
     dominant_attractors(pos, vel, mass, np.array([0.0, 0.1]), 0, n, 3e-4)
     eid = np.zeros(n, dtype=np.int64)
     ncu = np.zeros(n)
+    if should_stop():
+        return False
     run_substeps(pos, vel, acc, mass, radius, contact, n, 0.0, 3, 0.0, 1e-3,
                  np.inf, 1, prev, -1.0, eid, ncu, np.array([1.0]), vic, flags,
                  att, flags, 1e-12, 3e-4, 0.125, 12, 0.02,
                  1.5e11, 1.0, -0.36, 1.0)
+    return True
 
 
 KERNELS = ("gravity", "swept_hits", "worst_tide", "nearest_distance",

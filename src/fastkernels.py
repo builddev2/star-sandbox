@@ -73,7 +73,12 @@ _kernels = {}
 _lock = threading.Lock()
 _done = threading.Event()
 _go = threading.Event()
+#: Set once the process is exiting: the loader starts no new work.
+_stop = threading.Event()
 _thread = None
+#: Longest the interpreter's exit waits for the loader to finish its current
+#: step (``_at_exit``).
+SHUTDOWN_JOIN_S = 0.5
 if state == "disabled":
     _done.set()
 
@@ -105,12 +110,18 @@ def _precompile():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     try:
-        subprocess.run(
+        child = subprocess.Popen(
             [sys.executable, "-c", f"from {__package__} import _jitkernels; _jitkernels.warm()"],
             cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=600, check=False)
-    except (OSError, subprocess.SubprocessError):
-        pass
+            stderr=subprocess.DEVNULL)
+    except OSError:
+        return
+    deadline = time.monotonic() + 600.0
+    # Polled, not waited on, so an exiting app need not wait for it.  Left
+    # running at exit, the child still finishes and writes the cache.
+    while child.poll() is None and time.monotonic() < deadline:
+        if _stop.wait(0.05):
+            return
 
 
 def _background():
@@ -120,9 +131,12 @@ def _background():
         if not _cache_is_warm():
             _precompile()
         _go.wait(GO_TIMEOUT_S)
-        _load()
+        if not _stop.is_set():
+            _load()
     except BaseException as exc:
         fail(exc)
+    finally:
+        _done.set()
 
 
 def go():
@@ -137,7 +151,8 @@ def _load():
     t0 = time.perf_counter()
     try:
         from . import _jitkernels as jk
-        jk.warm()
+        if not jk.warm(should_stop=_stop.is_set):
+            return                          # exiting: install nothing
         kernels = {name: getattr(jk, name) for name in jk.KERNELS}
     except BaseException as exc:            # ImportError, numba errors, anything
         fail(exc)
@@ -149,6 +164,54 @@ def _load():
     _done.set()
 
 
+def shutdown(timeout=SHUTDOWN_JOIN_S):
+    """Stop the loader starting new work and wait up to ``timeout`` for it
+    to finish the step it is in.  True when no loader thread is running."""
+    _stop.set()
+    _go.set()
+    thread = _thread
+    if thread is None or not thread.is_alive():
+        return True
+    thread.join(timeout)
+    return not thread.is_alive()
+
+
+def _exit_status():
+    """The status the interpreter was about to exit with, as far as an
+    atexit hook can tell: 1 after an uncaught exception (130 for Ctrl-C),
+    else 0.  An explicit ``sys.exit(n)`` is invisible here."""
+    exc = getattr(sys, "last_exc", None) or getattr(sys, "last_value", None)
+    if exc is None:
+        return 0
+    return 130 if isinstance(exc, KeyboardInterrupt) else 1
+
+
+def _at_exit():
+    """Interpreter exit with the loader still running.
+
+    The loader is a daemon thread, and it spends most of a load inside numba
+    and LLVM's native code with the GIL released.  Python freezes a daemon
+    thread only when it comes back for the GIL, so a loader still compiling
+    when the interpreter finalises (and the C runtime runs LLVM's static
+    destructors) can crash the process at exit -- SIGSEGV, "Python quit
+    unexpectedly" on macOS.  So: tell it to stop (it checks between kernels,
+    and its waits for go() and for the precompile child wake at once), give it
+    ``SHUTDOWN_JOIN_S`` to finish the step it is in, and if it is still inside
+    one, skip finalisation entirely with ``os._exit`` after flushing stdio --
+    nothing of value is lost, the app has already closed its window, and its
+    saves are written whole or not at all.  Quit therefore never waits more
+    than ``SHUTDOWN_JOIN_S``.
+    """
+    if shutdown(SHUTDOWN_JOIN_S):
+        return
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:
+            pass
+    os._exit(_exit_status())
+
+
 def start():
     """Begin loading the compiled kernels in the background (idempotent)."""
     global _thread, state
@@ -156,6 +219,8 @@ def start():
         if state != "idle":
             return
         state = "loading"
+        import atexit
+        atexit.register(_at_exit)
         _thread = threading.Thread(target=_background, name="fastkernels-warm-up",
                                    daemon=True)
         _thread.start()

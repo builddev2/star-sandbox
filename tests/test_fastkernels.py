@@ -275,3 +275,95 @@ def test_app_loop_never_hangs_while_the_kernels_load(cache, tmp_path):
     assert last[:2] == ["frames", "ok"]
     assert last[2] in (("loading", "ready") if fastkernels.ACTIVE else ("loading", "ready", "failed"))
 
+
+
+_QUIT_CHILD = r"""
+import os, sys, time
+mode, delay, saves = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+from src import fastkernels
+if mode == "app":
+    import pygame
+    from src.app.main import App
+    app = App(fullscreen=False, saves_dir=saves)
+    app.step_once()                     # first frame: go()
+else:
+    from src.sim import Simulation
+    Simulation()                        # starts the loader
+    if delay >= 0:
+        fastkernels.go()
+if delay > 0:
+    time.sleep(delay)
+print("quit", fastkernels.state, "numba" in sys.modules, time.time(), flush=True)
+if mode == "sys.exit":
+    sys.exit(0)
+if mode == "ctrl-c":
+    raise KeyboardInterrupt
+if mode == "app":                       # the window's close button
+    pygame.event.post(pygame.event.Event(pygame.QUIT))
+    sys.exit(app.run())
+"""
+
+
+def _quit_child(mode, delay, tmp_path):
+    import time
+    e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
+             NUMBA_CACHE_DIR=str(tmp_path / "numba"))     # cold: compiles in-process
+    e.pop("STARSANDBOX_NO_NUMBA", None)
+    out = subprocess.run([sys.executable, "-c", _QUIT_CHILD, mode, str(delay),
+                          str(tmp_path / "saves")],
+                         cwd=ROOT, env=e, capture_output=True, text=True, timeout=120)
+    ended = time.time()
+    line = [ln for ln in out.stdout.splitlines() if ln.startswith("quit ")]
+    assert line, (out.returncode, out.stderr[-3000:])
+    return out, ended - float(line[-1].split()[3])
+
+
+@pytest.mark.parametrize("delay", [-1, 0.1, 0.5, 1.5],
+                         ids=["before-go", "numba-import", "compiling", "compiling-later"])
+@pytest.mark.parametrize("mode", ["end", "sys.exit", "app", "ctrl-c"])
+def test_quitting_while_the_kernels_load_never_crashes(mode, delay, tmp_path):
+    """Quit at each stage of a cold load -- before go(), while numba
+    imports, while LLVM compiles -- by every way out: the script ending,
+    sys.exit, the window's close button through App.run, and Ctrl-C.  A
+    daemon loader still inside native code at interpreter exit once crashed
+    the process (SIGSEGV); ``fastkernels._at_exit`` stops it, waits at most
+    ``SHUTDOWN_JOIN_S`` and otherwise skips finalisation.  Quit stays quick."""
+    out, quit_s = _quit_child(mode, delay, tmp_path)
+    if mode == "ctrl-c":
+        # An interrupted exit, never a signal crash: CPython reports an
+        # uncaught KeyboardInterrupt as SIGINT (-2), or 1 when the loader
+        # thread was joined; _at_exit's own fallback uses 130.
+        assert out.returncode in (1, 130, -2), (out.returncode, out.stderr[-3000:])
+    else:
+        assert out.returncode == 0, (out.returncode, out.stderr[-3000:])
+    assert quit_s < fastkernels.SHUTDOWN_JOIN_S + 3.0, quit_s
+
+
+_STOP_CHILD = r"""
+import sys, time
+from src import fastkernels
+from src.sim import Simulation
+Simulation()
+fastkernels.go()
+t = time.monotonic()
+while "numba" not in sys.modules and time.monotonic() - t < 30:
+    time.sleep(0.01)
+time.sleep(0.3)                           # into the in-process compile
+stopped = fastkernels.shutdown(60)
+print("stop", stopped, fastkernels.state, fastkernels.ACTIVE)
+"""
+
+
+def test_shutdown_mid_compile_stops_the_loader_and_installs_nothing(tmp_path):
+    """Deterministic half of the exit guard: told to stop part-way through a
+    cold compile, the loader finishes at most the kernel it is on, then
+    stops without switching the compiled path on."""
+    e = dict(os.environ, NUMBA_CACHE_DIR=str(tmp_path / "numba"))
+    e.pop("STARSANDBOX_NO_NUMBA", None)
+    out = subprocess.run([sys.executable, "-c", _STOP_CHILD], cwd=ROOT, env=e,
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-3000:]
+    line = [ln for ln in out.stdout.splitlines() if ln.startswith("stop ")][-1].split()
+    if not fastkernels.ACTIVE:                # numba absent: nothing to stop
+        return
+    assert line[1:] == ["True", "loading", "False"], line
