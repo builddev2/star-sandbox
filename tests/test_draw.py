@@ -110,9 +110,11 @@ def test_bodies_far_off_screen_are_skipped(parts):
 
 
 def test_trails_can_be_switched_off(parts):
+    """Turning trails off removes their ink.  150 simulated days, unbudgeted,
+    so there is always a trail to remove however slow the machine is."""
     from src.render import palette
     for _ in range(30):
-        parts["sim"].advance(5.0, budget_s=5.0)
+        parts["sim"].advance(5.0, budget_s=math.inf)
         parts["sim"].update_trails()
 
     def ink_with(show):
@@ -400,11 +402,15 @@ def test_trails_are_antialiased(parts):
     eight, whatever the trail's shape, so a second body's own eight distinct
     colours cannot paper over a still-aliased line the way counting every
     body at once would.
+
+    Eighty simulated days, unbudgeted: with the default 12 ms frame budget a
+    slow or loaded machine recorded too few trail points for the line to
+    show more than eight colours, and the test failed (8 > 8).
     """
     from src.render import palette
     surface, sim, camera = parts["surface"], parts["sim"], parts["camera"]
     for _ in range(40):
-        sim.advance(2.0)
+        sim.advance(2.0, budget_s=math.inf)
         sim.update_trails()
     earth = next(b for b in sim.world.bodies if b.name == "Earth")
 

@@ -1,5 +1,6 @@
 """Black hole rendering: visual radii, the sprite, and the swallow effect."""
 
+import math
 import os
 
 import numpy as np
@@ -650,13 +651,16 @@ def test_the_scenario_shreds_something_almost_immediately():
     one would defeat the point.  Bounded to about 30 days -- three times the
     brief's own ~10-day estimate for the plunge -- so a regression that made
     the plunge implausibly slow, while still nominally shredding something
-    eventually, could not hide behind a loose bound."""
+    eventually, could not hide behind a loose bound.
+
+    Unbudgeted: the 30 days are simulated days on every machine.  A budget
+    let a slow or loaded machine cover less and fail with nothing shredded."""
     from src import scenarios
     from src.sim import Simulation
     sim = Simulation(world=scenarios.black_hole())
     before = sim.world.n
     for _ in range(60):
-        sim.advance(0.5, budget_s=1.0)
+        sim.advance(0.5, budget_s=math.inf)
         if sim.world.n != before:
             break
     assert sim.world.n != before, "nothing was disrupted in 30 days"
@@ -670,13 +674,16 @@ def test_the_scenario_does_not_cascade_the_world_to_capacity():
     that killed it, and a surviving fragment can still return on a later
     orbit and be shredded again: that longer-timescale refilling is real
     physics (a scale-invariant tidal ratio plus a periapsis that has not
-    moved), not a bug this test is meant to catch."""
+    moved), not a bug this test is meant to catch.
+
+    Unbudgeted, so the first disruption is always reached however slow the
+    machine is."""
     from src import scenarios
     from src.sim import Simulation
     sim = Simulation(world=scenarios.black_hole())
     before = sim.world.n
     for _ in range(60):
-        sim.advance(0.5, budget_s=1.0)
+        sim.advance(0.5, budget_s=math.inf)
         if sim.world.n != before:
             break
     assert sim.world.n != before, "nothing was disrupted in 30 days"
@@ -685,14 +692,20 @@ def test_the_scenario_does_not_cascade_the_world_to_capacity():
 
 
 def test_the_scenario_is_stable_enough_to_run():
-    """No NaNs, nothing flung to infinity."""
+    """No NaNs, nothing flung to infinity -- through the disruption cascade.
+
+    Bounded by simulated days, not wall-clock: forty days carries the scenario
+    from 9 bodies to over a hundred, and the same span is checked on every
+    machine however fast it is.
+    """
     import numpy as np
     from src import scenarios
     from src.sim import Simulation
     sim = Simulation(world=scenarios.black_hole())
-    for _ in range(200):
-        sim.advance(1.0, budget_s=1.0)
-    assert np.all(np.isfinite(sim.world.positions))
+    while sim.world.time < 40.0:
+        sim.advance(1.0, budget_s=math.inf)
+        assert np.all(np.isfinite(sim.world.positions))
+    assert sim.world.n > 50, "the cascade this test exists for never happened"
 
 
 def test_cycling_the_scenario_changes_what_restart_loads():
