@@ -145,7 +145,9 @@ BY_KEY = {m.key: m for m in MATERIALS}
 BY_KEY[SINGULARITY.key] = SINGULARITY
 BY_KEY[SPACECRAFT.key] = SPACECRAFT
 
-#: What a save names when its material key is one this build no longer has.
+#: Ordinary rock, the material a caller reaches for by name.  A save that
+#: names a material this build does not have is refused; it is not rewritten
+#: to this.
 ROCK = BY_KEY["rock"]
 
 #: Density is clamped to this range when the child drags the slider.  The floor is about

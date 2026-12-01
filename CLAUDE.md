@@ -94,7 +94,7 @@ Explain layer
 - **One report per burst**: the baseline is taken on the first edit, and the report follows `SETTLE_MS` of wall-clock quiet.
 
 Saves and measurement
-- **`save.from_data` validates before it mutates.** Kind and temperature load as saved (never re-derived or settled); `sim.refresh()` follows; `World.rekey` restores ids.
+- **`save.from_data` validates before it mutates.** Numbers must be finite, mass and radius positive, kind consistent with mass and (for a star or a hole) with the pinned temperature, materials and lock names known, and flags real bools. Kind and temperature then load as saved (never re-derived or settled); `sim.refresh()` follows; `World.rekey` restores ids.
 - **The camera is saved as `au_across`, never `log_zoom`.**
 - **A save file is written whole or not at all** (`.tmp` then `os.replace`). An unreadable slot disables Load/Rename; Save stays enabled.
 - **The orbit timer measures angle swept, once a frame, and restarts when a frame outruns a quarter turn at periapsis**: limit `MAX_SAMPLE_FRACTION * period * (1-e)**1.5 / sqrt(1+e)`. The lap end is interpolated; Kepler reads the lap's frozen mean `a`. The timer lives on `AppState`; Restart/Load drop it; it is not saved.

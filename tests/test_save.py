@@ -151,13 +151,19 @@ def test_an_unknown_kind_raises_and_leaves_the_target_untouched():
     assert np.array_equal(target.pos[:n], before)
 
 
-def test_an_unknown_material_falls_back_to_rock():
+def test_an_unknown_material_raises_and_leaves_the_target_untouched():
+    """An unknown key used to become rock with no signal at all.  A load that
+    has to guess what a body is made of is not a load."""
     world = busy_world()
     data = save.to_data(world, session(), "x", "Solar")
     data["world"]["bodies"][3]["material"] = "unobtainium"
-    target = World()
-    save.from_data(data, target)
-    assert target.bodies[3].material is materials.ROCK
+    target = scenarios.solar_system()
+    before = target.pos[:target.n].copy()
+    n = target.n
+    with pytest.raises(save.SaveFormatError):
+        save.from_data(data, target)
+    assert target.n == n
+    assert np.array_equal(target.pos[:n], before)
 
 
 def test_too_many_bodies_raises():

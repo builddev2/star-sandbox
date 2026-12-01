@@ -104,8 +104,11 @@ def _session():
 
 def test_a_look_survives_a_save_and_a_file_without_one_loads_as_none():
     import json
-    from src import save
+    from src import save, thermal
     world = _world()
+    # A save is taken from a settled world: the Sun is a star at its fusion
+    # temperature, which is what from_data requires.  Looks are not thermal.
+    thermal.settle(world)
     data = json.loads(json.dumps(save.to_data(world, _session(), "x", "Solar")))
     earth = next(b for b in data["world"]["bodies"] if b["name"] == "Earth")
     assert earth["look"] == "terrestrial"

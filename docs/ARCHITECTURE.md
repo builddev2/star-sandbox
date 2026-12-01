@@ -195,11 +195,22 @@ or fast time scales.
   trails on every `T`. Cmd+Q and Cmd+F are the two exceptions.
 - **`save.from_data` validates before it mutates.** Every record is parsed and
   checked first and the world is cleared only once all of them are good, so a
-  refused file leaves the running world exactly as it was. Kind is loaded as
-  saved, never re-derived from mass (a hole and a craft are one-way); temperature
-  is loaded as saved and **not** settled (it is state, and a planet he heated on
-  purpose must still be hot). `sim.refresh()` follows, as after any membership
-  change. `World.rekey` is how the loader restores ids and the id counter.
+  refused file leaves the running world exactly as it was. The check is not just
+  types. Mass, radius, position, velocity, temperature and the other stored
+  numbers have to be finite, and mass and radius positive — a NaN mass loads
+  as a number and, one step later, every position is NaN. Kind has to be one
+  this build knows *and* one the mass allows: an Earth-mass star is refused,
+  because kind is not re-derived on load and a file must not be the only way
+  to make that body. A star's temperature has to be `units.star_temperature`
+  and a hole's its Hawking temperature; anything else is refused rather than
+  corrected. An unknown material used to become rock with no signal, and an
+  unknown lock name was stored as-is; both are refused. Session flags and
+  `rings` have to be real bools, because `bool("false")` is `True`. Kind is
+  then loaded as saved, never re-derived from mass (a hole and a craft are
+  one-way); temperature is loaded as saved and **not** settled (it is state,
+  and a planet he heated on purpose must still be hot). `sim.refresh()` follows,
+  as after any membership change. `World.rekey` is how the loader restores ids
+  and the id counter.
 - **The camera is saved as `au_across`, never `log_zoom`.** `log_zoom` is pixels
   per AU, so the same save would show a different stretch of sky in a different
   window.
