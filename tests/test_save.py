@@ -151,13 +151,14 @@ def test_an_unknown_kind_raises_and_leaves_the_target_untouched():
     assert np.array_equal(target.pos[:n], before)
 
 
-def test_an_unknown_material_falls_back_to_rock():
+def test_an_unknown_material_raises():
+    """Refused, not guessed: silently loading it as rock changed the body's
+    density, colour and toughness without a word."""
     world = busy_world()
     data = save.to_data(world, session(), "x", "Solar")
     data["world"]["bodies"][3]["material"] = "unobtainium"
-    target = World()
-    save.from_data(data, target)
-    assert target.bodies[3].material is materials.ROCK
+    with pytest.raises(save.SaveFormatError, match="unobtainium"):
+        save.from_data(data, World())
 
 
 def test_too_many_bodies_raises():

@@ -200,11 +200,23 @@ or fast time scales.
   trails on every `T`. Cmd+Q and Cmd+F are the two exceptions.
 - **`save.from_data` validates before it mutates.** Every record is parsed and
   checked first and the world is cleared only once all of them are good, so a
-  refused file leaves the running world exactly as it was. Kind is loaded as
-  saved, never re-derived from mass (a hole and a craft are one-way); temperature
-  is loaded as saved and **not** settled (it is state, and a planet he heated on
-  purpose must still be hot). `sim.refresh()` follows, as after any membership
-  change. `World.rekey` is how the loader restores ids and the id counter.
+  refused file leaves the running world exactly as it was. **It validates values,
+  not just structure**: `float("nan")` and `bool("false")` both succeed, and one
+  NaN mass made all 20 positions non-finite within a simulated day. So every
+  number must be a finite JSON number (never a bool or a string), mass and radius
+  positive, a free body's temperature inside `MIN_TEMPERATURE_K..MAX_TEMPERATURE_K`,
+  spin and disk in range, fuel non-negative; kind, material and every lock name
+  must be ones the build knows (an unknown material is refused, no longer loaded
+  as rock); flags must be real booleans; and the saved kind must agree with the
+  mass band (`kinds.kind_for_mass`) -- an Earth-mass "star" is refused. Kind is
+  loaded as saved, never re-derived from mass (a hole and a craft are one-way);
+  a free body's temperature is loaded as saved and **not** settled (it is state,
+  and a planet he heated on purpose must still be hot). A star's or a hole's is
+  not state but a function of mass, so it is re-derived
+  (`thermal.pinned_temperature_of`). `sim.refresh()` follows, as after any
+  membership change. `World.rekey` is how the loader restores ids and the id
+  counter. `tests/test_save_fuzz.py` fuzzes mutated real saves: each one is
+  refused or loads a world that passes `invariants.check_world`.
 - **The camera is saved as `au_across`, never `log_zoom`.** `log_zoom` is pixels
   per AU, so the same save would show a different stretch of sky in a different
   window.
@@ -226,6 +238,16 @@ or fast time scales.
   own frozen mean `a`, never the live osculating one, which wanders across a perturbed
   lap. The timer lives on `AppState`, not the tool, so it survives a tool switch; Restart
   and Load drop it, and it is not saved.
+
+- **`invariants.check_world(world)` is the executable form of what must hold
+  between any two operations**: `n <= capacity` and one Body per row; ids unique,
+  `index_of` in step with `bodies`, the id counter past every id; every state array
+  finite; mass and radius positive; `contact_radius >= radius`; kind known and
+  consistent with the mass band (holes and craft excepted); a star's or hole's
+  temperature equal to `thermal.pinned_temperature`. It lives in the physics layer
+  so tests and code can both call it, mutates nothing, and raises
+  `InvariantError` (an `AssertionError`) from a separate line per check so a
+  property-based test reports two different violations as two bugs.
 
 ## Design decisions worth knowing before changing them
 

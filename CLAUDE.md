@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-python selftest.py                      # whole suite (1380 tests, ~3:55) -- give Bash timeout: 300000
+python selftest.py                      # whole suite (1409 tests, ~3:50) -- give Bash timeout: 300000
 python -m pytest tests/test_orbits.py    # one file
 python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one test
 python -m src.app.main                  # run the app
@@ -38,7 +38,7 @@ Three layers, enforced by `tests/test_layering.py`:
 
 | | |
 |---|---|
-| `src/*.py` | physics. Pure numpy. **Must never import pygame** (a subprocess test asserts this). `collisions.py` and `destruction.py` (tidal/thermal destruction) emit the plain-data `ImpactEvent`; `thermal.py` (temperatures), `maneuver.py` (flight plans, Hohmann, gravity assist), `explain.py` (what an edit did, as plain data), `save.py` (world <-> plain data), `measure.py` (ruler and Kepler orbit timer). |
+| `src/*.py` | physics. Pure numpy. **Must never import pygame** (a subprocess test asserts this). `invariants.check_world` asserts what must hold between any two operations; `kinds.py` holds the kind-follows-mass rule. `collisions.py` and `destruction.py` (tidal/thermal destruction) emit the plain-data `ImpactEvent`; `thermal.py` (temperatures), `maneuver.py` (flight plans, Hohmann, gravity assist), `explain.py` (what an edit did, as plain data), `save.py` (world <-> plain data), `measure.py` (ruler and Kepler orbit timer). |
 | `src/render/` | camera, sprites, HUD, font, starfield, widgets, `shade.py` (sphere/star shading), `effects.py` (`ImpactEvent` -> particles). Everything that touches pixels. |
 | `src/app/` | display context, frame loop, input routing, the interface, one class per tool, `saves.py` (the three slot files). |
 
@@ -96,7 +96,7 @@ Explain layer
 - **One report per burst**: the baseline is taken on the first edit, and the report follows `SETTLE_MS` of wall-clock quiet.
 
 Saves and measurement
-- **`save.from_data` validates before it mutates.** Kind and temperature load as saved (never re-derived or settled); `sim.refresh()` follows; `World.rekey` restores ids.
+- **`save.from_data` validates before it mutates**, values as well as structure: finite numbers of number type, positive mass and radius, known kind/material/lock names, real booleans, kind consistent with the mass band; anything else is `SaveFormatError`. Kind and a free body's temperature load as saved (never re-derived or settled); a star's or hole's temperature is re-derived from mass. `sim.refresh()` follows; `World.rekey` restores ids. A loaded world passes `invariants.check_world` (`tests/test_save_fuzz.py`).
 - **The camera is saved as `au_across`, never `log_zoom`.**
 - **A save file is written whole or not at all** (`.tmp` then `os.replace`). An unreadable slot disables Load/Rename; Save stays enabled.
 - **The orbit timer measures angle swept, once a frame, and restarts when a frame outruns a quarter turn at periapsis**: limit `MAX_SAMPLE_FRACTION * period * (1-e)**1.5 / sqrt(1+e)`. The lap end is interpolated; Kepler reads the lap's frozen mean `a`. The timer lives on `AppState`; Restart/Load drop it; it is not saved.

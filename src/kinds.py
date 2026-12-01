@@ -11,7 +11,10 @@ Imports nothing from pygame -- ``tests/test_layering.py`` asserts it.
 """
 
 from . import units
-from .body import KIND_BLACK_HOLE, KIND_CRAFT, KIND_PLANET, KIND_STAR
+from .body import KIND_BLACK_HOLE, KIND_CRAFT, KIND_DEBRIS, KIND_PLANET, KIND_STAR
+
+#: Every kind a body can be.
+KINDS = frozenset((KIND_PLANET, KIND_STAR, KIND_DEBRIS, KIND_BLACK_HOLE, KIND_CRAFT))
 
 #: Kinds that mass can never change.
 ONE_WAY = frozenset((KIND_BLACK_HOLE, KIND_CRAFT))
