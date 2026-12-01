@@ -167,7 +167,6 @@ def test_standard_density_is_the_escape_hatch(retina):
     assert retina.s == 1
     assert retina.surface.get_size() == (800, 600)
     assert (retina.texture.width, retina.texture.height) == (800, 600)
-    assert retina.upscale == 1.0
 
 
 def test_a_density_the_display_does_not_have_is_refused(retina):

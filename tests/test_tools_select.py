@@ -165,7 +165,8 @@ def test_delete_removes_the_selected_body(state):
 
 def test_f5_resets_the_scenario(state):
     from src.app.input import handle_event
-    state.sim.advance(400.0, budget_s=5.0)
+    state.sim.advance(5.0)
+    assert state.sim.world.time > 0.0
     handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F5, mod=0),
                  state, None)
     assert state.sim.world.time == 0.0

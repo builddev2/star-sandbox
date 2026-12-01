@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -148,7 +150,9 @@ def test_editing_mass_changes_the_forces_on_everything_else(sim):
 
 
 def test_a_much_heavier_jupiter_wrecks_the_solar_system(sim):
-    """The payoff: it must actually do something dramatic."""
+    """The payoff: it must actually do something dramatic -- within 6000
+    simulated days, unbudgeted, so a slow machine cannot run out of wall-clock
+    before Jupiter has had time to do it."""
     j = _index(sim, "Jupiter")
     earth = sim.world.bodies[_index(sim, "Earth")]
     edits.set_mass(sim.world, j, 0.05)          # 50x Jupiter, still not a star
@@ -157,7 +161,7 @@ def test_a_much_heavier_jupiter_wrecks_the_solar_system(sim):
     before = orbits.elements_from_state(
         units.G, sim.world.pos[_index(sim, "Earth")], sim.world.vel[_index(sim, "Earth")])
     for _ in range(300):
-        sim.advance(20.0, budget_s=10.0)
+        sim.advance(20.0, budget_s=math.inf)
     index = sim.world.index_of(earth.id)
     if index is None:
         return                                   # swallowed entirely: dramatic enough

@@ -432,7 +432,7 @@ def test_a_singularity_cannot_be_heated_by_an_impact():
 def test_a_merge_mixes_the_two_temperatures_by_mass_and_adds_the_impact_heat():
     # collisions.Collision has no `distance`/`impact_parameter` keywords (see
     # its definition near ImpactEvent in src/collisions.py) -- build a real
-    # pair through find_collisions instead, as the plan's own fallback allows.
+    # pair through find_collisions instead.
     from src import collisions
     world = World(8)
     world.add("Big", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,

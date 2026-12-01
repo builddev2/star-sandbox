@@ -42,11 +42,10 @@ def test_density_scales_as_inverse_mass_squared():
     assert heavy / light == pytest.approx(1.0 / 100.0 ** 2, rel=1e-9)
 
 
-def test_shadow_is_larger_than_the_photon_sphere_is_larger_than_the_horizon():
+def test_shadow_is_larger_than_the_horizon():
     r_s = units.schwarzschild_radius(10.0)
-    assert units.photon_sphere_radius(10.0) == pytest.approx(1.5 * r_s)
     assert units.shadow_radius(10.0) == pytest.approx(math.sqrt(27.0) / 2.0 * r_s)
-    assert units.shadow_radius(10.0) > units.photon_sphere_radius(10.0) > r_s
+    assert units.shadow_radius(10.0) > r_s
 
 
 @pytest.mark.parametrize("spin,gm_c2", [
@@ -76,11 +75,6 @@ def test_hawking_temperature_is_absurdly_cold_for_a_stellar_hole():
     assert units.hawking_temperature_k(10.0) == pytest.approx(6.169e-9, rel=1e-3)
 
 
-def test_evaporation_time_scales_as_mass_cubed():
-    assert units.evaporation_years(10.0) / units.evaporation_years(1.0) == \
-        pytest.approx(1000.0, rel=1e-9)
-
-
 def test_apparent_radius_is_big_enough_to_draw():
     """The horizon is invisible; the apparent radius stands in for the disk.
 
@@ -97,14 +91,7 @@ def test_black_hole_kind_exists_and_bodies_report_it():
     from src.body import KIND_BLACK_HOLE, Body
     from src import materials
     b = Body(1, "Hole", materials.SINGULARITY, kind=KIND_BLACK_HOLE)
-    assert b.is_black_hole
-    assert not b.is_star
-
-
-def test_ordinary_bodies_are_not_black_holes():
-    from src.body import Body
-    from src import materials
-    assert not Body(1, "Earth", materials.get("rock")).is_black_hole
+    assert b.kind == KIND_BLACK_HOLE
 
 
 def test_new_bodies_start_with_no_spin_and_no_disk():

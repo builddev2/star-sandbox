@@ -250,11 +250,6 @@ class DisplayContext:
         return not self.fullscreen
 
     @property
-    def upscale(self):
-        """Window points per internal pixel."""
-        return 1.0 / self.s
-
-    @property
     def font_px(self):
         return font_px(self.s)
 

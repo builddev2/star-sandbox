@@ -1,4 +1,5 @@
-import time
+import math
+import types
 
 import numpy as np
 import pytest
@@ -8,8 +9,10 @@ from src.sim import Simulation
 
 
 def test_advance_returns_the_days_it_managed():
+    """With the budget out of the way, all of ``days`` is simulated and
+    reported.  The cut-short case is test_wall_clock_budget_is_respected."""
     sim = Simulation()
-    done = sim.advance(1.0, budget_s=1.0)
+    done = sim.advance(1.0, budget_s=math.inf)
     assert done == pytest.approx(1.0, rel=1e-9)
     assert sim.world.time == pytest.approx(1.0, rel=1e-9)
 
@@ -22,20 +25,37 @@ def test_paused_simulation_does_not_move():
     assert np.array_equal(sim.world.pos, before)
 
 
-def test_wall_clock_budget_is_respected():
-    """Without this the window freezes at high time scales and reads as a crash."""
+def test_wall_clock_budget_is_respected(monkeypatch):
+    """Without this the window freezes at high time scales and reads as a crash.
+
+    advance() must read the clock after every substep and stop once
+    ``budget_s`` has gone, however much of ``days`` is left, and report the
+    shortfall in its return value and ``last_ratio``.  The clock is a fake
+    that ticks one second per read, so the cut lands on the same substep on
+    every machine: three seconds of budget is exactly three substeps.
+    """
+    import src.sim as sim_module
+    reads = []
+
+    def perf_counter():
+        reads.append(None)
+        return float(len(reads))
+
+    monkeypatch.setattr(sim_module, "time",
+                        types.SimpleNamespace(perf_counter=perf_counter))
     sim = Simulation()
-    start = time.perf_counter()
-    done = sim.advance(50_000.0, budget_s=0.02)
-    elapsed = time.perf_counter() - start
-    assert elapsed < 0.5, "budget ignored, took %.3fs" % elapsed
-    assert done < 50_000.0
-    assert sim.last_ratio < 1.0
+    done = sim.advance(10.0, budget_s=3.0)
+    assert len(reads) == 1 + 3, "one read to start, one after each substep"
+    assert 0.0 < done < 10.0, "budget ignored"
+    assert sim.world.time == pytest.approx(done, rel=1e-12)
+    assert sim.last_ratio == pytest.approx(done / 10.0, rel=1e-12)
 
 
 def test_ratio_is_one_when_the_budget_is_ample():
+    """A frame the budget does not cut reports ratio 1 (no "running behind"
+    in the HUD).  Unbudgeted, so no machine is too slow to finish it."""
     sim = Simulation()
-    sim.advance(0.5, budget_s=5.0)
+    sim.advance(0.5, budget_s=math.inf)
     assert sim.last_ratio == pytest.approx(1.0, rel=1e-9)
 
 
@@ -44,7 +64,7 @@ def test_trails_record_points_as_bodies_move():
     earth = next(b for b in sim.world.bodies if b.name == "Earth")
     assert earth.trail.count == 0
     for _ in range(40):
-        sim.advance(3.0, budget_s=5.0)
+        sim.advance(3.0, budget_s=math.inf)     # 120 days on any machine
         sim.update_trails()
     assert earth.trail.count > 3
     assert earth.trail.ordered().shape[1] == 2
@@ -83,6 +103,9 @@ def test_energy_error_does_not_run_away():
     once ``choose_k`` is in play, because Mercury's eccentricity swings the
     required step across a power-of-two boundary twice an orbit and each switch
     costs a little symplecticity.  Both are far below anything observable.
+
+    Unbudgeted: both halves are exactly 20,000 days on every machine, so the
+    first-half/second-half comparison is like for like.
     """
     from src import scenarios
     sim = Simulation(world=scenarios.solar_system(moons=False))
@@ -92,12 +115,12 @@ def test_energy_error_does_not_run_away():
         return abs((sim.world.total_energy() - e0) / e0)
 
     for _ in range(100):
-        sim.advance(200.0, budget_s=10.0)
+        sim.advance(200.0, budget_s=math.inf)
     assert sim.world.time == pytest.approx(20_000.0, rel=1e-6)
     first = drift()
 
     for _ in range(100):
-        sim.advance(200.0, budget_s=10.0)
+        sim.advance(200.0, budget_s=math.inf)
     second = drift()
 
     assert first < 1e-5, "energy drift %.3g over 55 years" % first
@@ -283,7 +306,7 @@ def test_a_node_fires_at_the_fastest_time_scale_too():
         body.plan = (maneuver.Maneuver(due_time=sim.world.time + lead_days,
                                        prograde=units.from_ms(500.0)),)
         sim.refresh()
-        sim.advance(3652.5 / 60.0, budget_s=5.0)      # one 60.875-day frame
+        sim.advance(3652.5 / 60.0, budget_s=math.inf)  # one whole 60.875-day frame
         assert body.plan == (), "the node never fired at all"
         index = sim.world.index_of(body.id)
         return np.array(sim.world.pos[index]), np.array(sim.world.vel[index])

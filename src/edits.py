@@ -46,9 +46,6 @@ PLANET_EDIT_FIELDS = ("mass", "density", "temp", "material")
 #: the very next frame, when thermal.advance pins it straight back.
 STAR_EDIT_FIELDS = ("mass", "density", "material")
 BLACK_HOLE_EDIT_FIELDS = ("mass", "spin", "disk")
-#: Retained for callers that predate black holes and only ever meant the
-#: ordinary case.
-EDIT_FIELDS = PLANET_EDIT_FIELDS
 
 
 def edit_fields(body):

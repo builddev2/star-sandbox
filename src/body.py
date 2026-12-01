@@ -123,17 +123,5 @@ class Body:
         #: a craft, and for a craft nobody has fuelled.
         self.fuel_dv = 0.0
 
-    @property
-    def is_star(self):
-        return self.kind == KIND_STAR
-
-    @property
-    def is_black_hole(self):
-        return self.kind == KIND_BLACK_HOLE
-
-    @property
-    def is_craft(self):
-        return self.kind == KIND_CRAFT
-
     def __repr__(self):
         return "<Body %d %r %s>" % (self.id, self.name, self.kind)

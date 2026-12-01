@@ -1,3 +1,4 @@
+import math
 import os
 
 import numpy as np
@@ -126,7 +127,8 @@ def test_delete_selected_removes_it_and_clears_selection(state):
 
 
 def test_stopping_the_earth_makes_it_fall_into_the_sun(state):
-    """The single best trick in the toy, so it gets a test."""
+    """The single best trick in the toy, so it gets a test.  Sixty simulated
+    days, unbudgeted, so the fall happens on a machine of any speed."""
     world = state.sim.world
     earth = next(b for b in world.bodies if b.name == "Earth")
     sun = next(b for b in world.bodies if b.name == "Sun")
@@ -139,14 +141,15 @@ def test_stopping_the_earth_makes_it_fall_into_the_sun(state):
 
     start = distance()
     for _ in range(30):
-        state.sim.advance(2.0, budget_s=5.0)
+        state.sim.advance(2.0, budget_s=math.inf)
     assert distance() < start * 0.9
 
 
 def test_reset_restores_everything(state):
     state.select(state.sim.world.bodies[2].id)
     state.follow_selected()
-    state.sim.advance(500.0, budget_s=5.0)
+    state.sim.advance(5.0)
+    assert state.sim.world.time > 0.0
     state.reset()
     assert state.sim.world.time == 0.0
     assert state.selected_id is None
