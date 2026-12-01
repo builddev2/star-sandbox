@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 
-from . import units
+from . import kinds, units
 from .body import KIND_BLACK_HOLE, KIND_STAR
 from .collisions import ImpactEvent
 
@@ -147,7 +147,7 @@ def apply(world, resolver, dt):
             break
         world.mass[i] = new_mass
         world.radius[i] = units.radius_from_mass_density(new_mass, density)
-        world.contact_radius[i] = world.radius[i]
+        kinds.assign(world, i)
 
     if vaporised is not None:
         event = _event(world, vaporised, "vaporise")

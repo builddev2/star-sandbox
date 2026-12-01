@@ -311,10 +311,11 @@ def from_data(data, world):
     world.clear()
     world.time = time
     for p in parsed:
-        pinned = thermal.pinned_temperature_of(p["kind"], p["mass"])
+        # World.add's kinds.assign keeps the validated kind and re-derives a
+        # star's or hole's temperature (and a hole's horizon) from its mass.
         body = world.add(p["name"], p["material"], p["mass"], p["radius"],
                          p["pos"], p["vel"], kind=p["kind"], seed=p["seed"],
-                         temperature=p["temperature"] if pinned is None else pinned)
+                         temperature=p["temperature"])
         body.id = p["id"]
         body.born_day = p["born_day"]
         body.event_id = p["event_id"]

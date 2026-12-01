@@ -2,8 +2,10 @@
 
 ``check_world`` is the executable form of the invariants in
 ``docs/ARCHITECTURE.md`` that can be read off a single snapshot.  Tests run it
-on every world a mutated save loads into (``tests/test_save_fuzz.py``); any
-code that wants a debug assertion can call it too.  It is O(n) apart from
+after every operation of a random-operation state machine
+(``tests/test_world_ops.py``) and on every world a mutated save loads into
+(``tests/test_save_fuzz.py``); any code that wants a debug assertion can call
+it too.  It is O(n) apart from
 the pinned-temperature lookups and never mutates anything.
 
 Each check raises from its own line, so a property-based test that finds two
