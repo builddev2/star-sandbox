@@ -341,7 +341,13 @@ or fast time scales.
   accretion, a hit-and-run graze, or disruption from the specific impact energy against
   `disruption_threshold` and the impact angle against the target's own critical impact
   parameter — a graze needs both a shallow angle and a projectile heavy enough to survive
-  being deflected (`GRAZE_MIN_MASS_RATIO`). Fragment speeds and the largest-remnant mass
+  being deflected (`GRAZE_MIN_MASS_RATIO`). **The impact parameter `b` is the
+  perpendicular distance of the step's relative path from the target's centre**, over
+  the sum of true radii (`find_collisions`), never the closest approach within the step:
+  a slow pair crosses into contact only at the end of a step, where that distance is the
+  contact distance itself, so every slow head-on approach read b ~ 1 and two Earths
+  falling together from rest grazed instead of merging (`tests/test_contact_approach.py`).
+  For a fast pass whose closest approach falls inside the step the two are equal. Fragment speeds and the largest-remnant mass
   (Leinhardt & Stewart) are bounded by the energy the impact actually delivered above the
   threshold, not handed out at a flat multiple of escape velocity.
 - **Destruction does not require contact** (`destruction.py`). A body can be torn apart by

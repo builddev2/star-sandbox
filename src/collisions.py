@@ -39,8 +39,12 @@ class Collision:
     #: still arrives at escape speed, and ``v_rel`` alone -- measured once at
     #: the end of the step -- misses that gravitational focusing entirely.
     v_impact: float = 0.0
-    #: Normalised impact parameter at contact: 0 is dead centre, 1 is a graze
-    #: along the line where the two surfaces just touch.
+    #: Normalised impact parameter: how far the relative path passes from the
+    #: target's centre, over the sum of the true radii.  0 is dead centre, 1 is
+    #: a graze along the line where the two surfaces just touch.  Measured
+    #: perpendicular to the path, never as the closest approach within the
+    #: step: a slow pair crosses into contact only at the end of a step, so
+    #: that distance is the contact distance itself and read b ~ 1 head-on.
     b: float = 0.0
 
 
@@ -135,8 +139,22 @@ def find_collisions(world, prev_pos):
         # A horizon is essentially a point, so sep collapses and the mutual
         # escape velocity runs away -- and impact_energy with it, squared.
         v_impact = min(math.hypot(v_rel, v_esc), units.C)
-        miss = math.sqrt(max(float(dist2[a, b]), 0.0))
-        impact_b = min(miss / sep, 1.0) if sep > 0.0 else 0.0
+        # The impact parameter is the perpendicular distance from the
+        # target's centre to the line the pair moved along, |r0 x d| / |d|.
+        # For a pass whose closest approach falls inside the step it equals
+        # that closest approach; for one still closing at the end of the step
+        # -- every slow approach -- the clipped closest approach is just the
+        # contact distance, and would call a dead-centre fall a graze.  No
+        # relative motion at all means nothing but gravity acts, and gravity
+        # pulls along the line of centres: head-on.
+        dd_ab = float(dd[a, b])
+        if dd_ab > 0.0:
+            rx, ry = r0[a, b]
+            dx, dy = d[a, b]
+            offset = abs(float(rx * dy - ry * dx)) / math.sqrt(dd_ab)
+        else:
+            offset = 0.0
+        impact_b = min(offset / sep, 1.0) if sep > 0.0 else 0.0
         out.append(Collision(big, small, float(s[a, b]), v_rel, v_impact, impact_b))
 
     out.sort(key=lambda c: c.s)

@@ -10,6 +10,11 @@ Property tests (Hypothesis, derandomised so the suite is deterministic):
   time: the bodies leapt through each other inside one step and the swept
   detector measured the leap, 2.4x escape speed for two Suns and 4.6x for two
   Earths, and both shattered.
+* A pair aimed well inside a graze never grazes.  The impact parameter used
+  to be the closest approach *within the step*, which for a slow approach
+  that only crosses into contact at the end of the step is the contact
+  distance itself: b ~ 1 whatever the aim, so two Earths falling together
+  from rest grazed and bounced instead of merging.
 """
 
 import math
@@ -97,3 +102,41 @@ def test_two_suns_touching_at_rest_do_not_shatter():
     assert event is not None
     assert math.hypot(*event.vel) <= 1.1 * units.escape_velocity(2.0, 2.0 * r)
     assert event.outcome != collisions.DISRUPT
+
+
+@PROPERTY
+@given(pair=_pair(), gap=st.floats(1.05, 2.0), aim=st.floats(-0.4, 0.4),
+       speed=st.floats(0.0, 3.0), angle=st.floats(0.0, 2.0 * math.pi))
+def test_a_pair_aimed_well_inside_a_graze_never_grazes(pair, gap, aim, speed, angle):
+    """``aim`` is the offset of B's path from A's centre, in sums of radii.
+    A graze needs more than the target's own critical impact parameter,
+    r_i / (r_i + r_j), which is at least 0.5; gravity only bends the path
+    further in."""
+    (m_i, r_i, mat_i), (m_j, r_j, mat_j) = pair
+    sep = r_i + r_j
+    along = np.array([math.cos(angle), math.sin(angle)])
+    across = np.array([-along[1], along[0]])
+    v_esc = units.escape_velocity(m_i + m_j, sep)
+    world = World(32)
+    world.add("A", mat_i, m_i, r_i, np.zeros(2), np.zeros(2))
+    world.add("B", mat_j, m_j, r_j, sep * (gap * along + aim * across),
+              -speed * v_esc * along)
+
+    event = _first_contact(world)
+    assert event is not None, "a pair aimed at each other must collide"
+    assert event.outcome != collisions.GRAZE
+
+
+def test_two_earths_falling_together_from_rest_merge():
+    """The measured case: equal masses from rest read b = 0.99 and grazed."""
+    rock = materials.get("rock")
+    r = units.EARTH_RADIUS
+    world = World(32)
+    a = world.add("A", rock, units.EARTH_MASS, r, np.zeros(2), np.zeros(2))
+    b = world.add("B", rock, units.EARTH_MASS, r, np.array([4.0 * r, 0.0]), np.zeros(2))
+    event = _first_contact(world)
+    assert event is not None
+    assert event.outcome == collisions.ACCRETE
+    # One body now, whatever crater's worth of ejecta it threw off.
+    survivors = [world.index_of(body.id) is not None for body in (a, b)]
+    assert survivors.count(True) == 1

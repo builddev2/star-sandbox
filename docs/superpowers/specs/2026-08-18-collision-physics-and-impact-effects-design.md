@@ -102,7 +102,9 @@ angle:
 | `Q_R >= Q*_D` | **disruption**: break up, largest remnant from the Leinhardt & Stewart law |
 
 `b = sin(theta)` is the normalised impact parameter at contact, recovered from the swept
-geometry; `b_crit = R_target / (R_target + R_projectile)`. This formula does the right
+geometry as the perpendicular distance of the relative path from the target's centre
+(amended: not the closest approach within the step, which for a slow approach is clipped
+to the contact distance and read b ~ 1 head-on); `b_crit = R_target / (R_target + R_projectile)`. This formula does the right
 thing for free at both extremes: two equal bodies graze easily, while for an asteroid
 onto the Sun `b_crit` is 0.99999 and a hit-and-run is correctly impossible.
 
