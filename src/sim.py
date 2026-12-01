@@ -85,6 +85,11 @@ class Simulation:
             return 0.0
 
         started = time.perf_counter()
+        # The most recent clock reading.  A chunk of compiled substeps starts
+        # from it rather than from a fresh read, so the clock is read once to
+        # start and once after each piece of work, and no work ever begins
+        # after a reading that already showed the budget spent.
+        last_read = started
         done = 0.0
         world = self.world
         fast = None
@@ -96,7 +101,7 @@ class Simulation:
             if fast is None:
                 fast = self._fast_args()
             if fast is not False:
-                t0 = time.perf_counter()
+                t0 = last_read
                 n = world.n
                 # The kernel steps the arrays in place; should it raise part
                 # way (fastkernels then switches itself off for good), put
@@ -123,7 +128,7 @@ class Simulation:
                 if code == fastkernels.EXIT_DONE:
                     # Size the next chunk to at most 2 ms of work and never past the
                     # budget left, so the overrun stays under one substep as before.
-                    t1 = time.perf_counter()
+                    t1 = last_read = time.perf_counter()
                     left = budget_s - (t1 - started)
                     if left <= 0.0:
                         break
@@ -168,7 +173,8 @@ class Simulation:
             if came_from_fast or count or d_count:
                 fast = None
             done += dt
-            if time.perf_counter() - started >= budget_s:
+            last_read = time.perf_counter()
+            if last_read - started >= budget_s:
                 break
 
         # Once a frame, over what was actually simulated -- never per substep.
