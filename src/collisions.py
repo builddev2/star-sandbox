@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import edits, thermal, units
+from . import edits, materials, thermal, units
 from .body import KIND_BLACK_HOLE, KIND_DEBRIS, KIND_PLANET, KIND_STAR
 
 
@@ -214,6 +214,9 @@ def classify(world, c):
     ratio = float(world.mass[c.j] / world.mass[c.i]) if world.mass[c.i] > 0.0 else 0.0
     if c.b > b_crit and ratio >= GRAZE_MIN_MASS_RATIO:
         return GRAZE
+    # disruption_threshold floors at gravitational binding energy once a body
+    # is past the rocky-target fit, so a pair that has only just fallen
+    # together merges instead of shattering.
     if specific_impact_energy(world, c) >= threshold_of_target(world, c):
         return DISRUPT
     return ACCRETE
@@ -334,6 +337,30 @@ EJECTA_SPREAD = 0.6
 def ejecta_mass_fraction(q_ratio):
     """Fraction of the merged mass excavated as real ejecta bodies."""
     return float(np.clip(EJECTA_SLOPE * q_ratio, 0.0, EJECTA_MAX_FRACTION))
+
+
+def piece_of(mass, density, material, fallback_temperature):
+    """Kind, material, radius and temperature for one piece of a broken body.
+
+    Anything lighter than a star is debris, at whatever temperature the
+    impact left behind.  A piece heavy enough to ignite is a star at the
+    temperature fusion pins it to — labelling it debris is how two suns
+    became eight rocks, some of them half a solar mass, glowing at the
+    temperature cap.  Past the collapse threshold the piece is a black hole,
+    the same rule a merge uses, and its radius is the horizon.
+    """
+    mass = float(mass)
+    if mass >= units.COLLAPSE_MASS_THRESHOLD:
+        return (KIND_BLACK_HOLE, materials.SINGULARITY,
+                units.schwarzschild_radius(mass),
+                units.hawking_temperature_k(mass))
+    if mass >= units.STAR_MASS_THRESHOLD:
+        return (KIND_STAR, material,
+                units.radius_from_mass_density(mass, density),
+                units.star_temperature(mass))
+    return (KIND_DEBRIS, material,
+            units.radius_from_mass_density(mass, density),
+            fallback_temperature)
 
 
 class CollisionResolver:
@@ -484,12 +511,13 @@ class CollisionResolver:
         until = world.time + IMMUNITY_RADII * r_total / max(v_esc, 1e-12)
         for k in range(count):
             mass = float(masses[k])
+            kind, piece_material, piece_radius, piece_temperature = piece_of(
+                mass, density, material, float(world.temperature[idx]))
             body = world.add(
-                "Ejecta", material, mass,
-                units.radius_from_mass_density(mass, density),
+                "Ejecta", piece_material, mass, piece_radius,
                 positions[k], velocities[k],
-                kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=float(world.temperature[idx]),
+                kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
+                temperature=piece_temperature,
             )
             if body is None:
                 break
@@ -541,12 +569,13 @@ class CollisionResolver:
         made = []
         for m in range(count):
             frag_mass = float(masses[m])
+            kind, piece_material, piece_radius, piece_temperature = piece_of(
+                frag_mass, density, material, parent_temperature)
             body = world.add(
-                "Debris", material, frag_mass,
-                units.radius_from_mass_density(frag_mass, density),
+                "Debris", piece_material, frag_mass, piece_radius,
                 positions[m], velocities[m],
-                kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=parent_temperature,
+                kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
+                temperature=piece_temperature,
             )
             if body is None:
                 break
@@ -642,12 +671,13 @@ class CollisionResolver:
         made = []
         for k in range(count):
             mass = float(masses[k])
+            kind, piece_material, piece_radius, piece_temperature = piece_of(
+                mass, density, material, fragment_temperature)
             body = world.add(
-                "Fragment", material, mass,
-                units.radius_from_mass_density(mass, density),
+                "Fragment", piece_material, mass, piece_radius,
                 positions[k], velocities[k],
-                kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
-                temperature=fragment_temperature,
+                kind=kind, seed=int(self.rng.integers(0, 1 << 30)),
+                temperature=piece_temperature,
             )
             if body is None:
                 break

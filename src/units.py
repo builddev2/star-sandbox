@@ -92,11 +92,29 @@ def disruption_threshold(radius, density, toughness=1.0):
     ``radius`` and ``density`` are in simulation units; ``toughness`` scales
     the strength branch only, because how hard a material is to crack is
     chemistry, while its self-gravity is not.
+
+    The two power laws are the Benz & Asphaug (1999) basalt fit.  Its gravity
+    term was measured on rocky targets up to a few hundred kilometres, where
+    it climbs as R^1.36.  A star is far outside that fit: real binding energy
+    climbs as R^2, and the extrapolation sits *below* the energy of simply
+    falling together, so two suns released from rest at contact were read as
+    a catastrophic disruption and torn into stellar-mass "debris".  The floor
+    is the binding energy of a uniform sphere, (3/5) GM/R.  It only overtakes
+    the rocky fit around gas-giant size; below ~100 m the strength branch
+    still dominates, and toughness still scales only that branch.  An equal
+    pair arriving at mutual escape speed — what a body released from rest at
+    contact actually has — carries GM/4R, which is under the floor, so the
+    contact merges.  A faster impact still disrupts.
     """
     r_m = max(radius * AU_M, 1.0e-3)
     strength = toughness * QD_STRENGTH_SI * r_m ** QD_STRENGTH_EXP
     gravity = QD_GRAVITY_SI * to_gcm3(density) * r_m ** QD_GRAVITY_EXP
-    return (strength + gravity) / SPECIFIC_ENERGY_SI
+    empirical = (strength + gravity) / SPECIFIC_ENERGY_SI
+    if radius <= 0.0 or density <= 0.0:
+        return empirical
+    mass = FOUR_THIRDS_PI * density * radius ** 3
+    binding = (3.0 / 5.0) * G * mass / radius
+    return max(empirical, binding)
 
 
 # --- Sphere geometry ----------------------------------------------------------------

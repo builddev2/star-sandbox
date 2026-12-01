@@ -48,7 +48,19 @@ or fast time scales.
 - **Collision and disruption thresholds are `units.disruption_threshold`, never gravitational
   binding energy alone.** Binding energy alone puts the shatter point at roughly escape
   velocity, which is far too easy to reach; the real threshold has a material-strength branch
-  (scaled by `Material.toughness`) that dominates for anything smaller than ~100 m.
+  (scaled by `Material.toughness`) that dominates for anything smaller than ~100 m. The gravity
+  branch of that formula is the Benz & Asphaug rocky-target fit and only climbs as R^1.36, which
+  is physical out to a few hundred kilometres and wrong for a star: binding energy climbs as R^2,
+  and the extrapolation sits below the energy of simply falling together, so two suns released
+  from rest were classified as a catastrophic disruption. The threshold is therefore at least the
+  binding energy of a uniform sphere, `(3/5)GM/R`. An equal pair arriving at mutual escape speed
+  — what `find_collisions` records for a body released from rest at contact — carries `GM/4R`,
+  under that floor, so the contact merges. A faster impact still disrupts.
+- **A fragment is debris only below `units.STAR_MASS_THRESHOLD`.** A piece heavy enough to
+  ignite is a star at `units.star_temperature`, and a piece past `units.COLLAPSE_MASS_THRESHOLD`
+  is a black hole whose radius is the horizon. Shatter, cratering ejecta and tidal debris all
+  go through `collisions.piece_of`. Labelling every piece debris turned a shattered sun into
+  half-solar-mass "debris" sitting at the temperature cap.
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and

@@ -64,7 +64,7 @@ Physics and state
 - **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`edits._refresh_kind` returns early for a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
 - **A black hole is drawn, picked and contact-refreshed through `render/scale.visual_radii`**; physics never reads it.
 - **A black hole always takes the `i` slot in `find_collisions`** and always accretes: no graze, fragments or ejecta.
-- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m).
+- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m). Past the rocky-target fit the threshold is at least the uniform-sphere binding energy `(3/5)GM/R`, so a low-velocity contact merges. A fragment at or above `STAR_MASS_THRESHOLD` is a star (and past `COLLAPSE_MASS_THRESHOLD` a black hole), never debris.
 - **A maneuver node fires per substep, never per frame** (`sim.py`). `Simulation._next_burn_time` caches the soonest `due_time`; `refresh()` recomputes it, so every plan edit calls through there.
 - **A craft is a one-way kind** and offers **no Edit rows** (`edits.edit_fields` returns `()`); fuel and flight plan live in the Fly panel.
 - **A craft launches heliocentric, never into a parking orbit** (`tools.FlyTool._launch`); a 90-minute orbit would drive the global block level to its ceiling.
