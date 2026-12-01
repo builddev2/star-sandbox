@@ -44,11 +44,9 @@ each assignment is atomic and seen in order.
 
 import logging
 import os
-import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -94,13 +92,17 @@ def _cache_is_warm():
     """Whether numba's cache beside the kernels already holds the substep
     loop (the last kernel ``warm`` compiles).  A stale or relocated cache
     reads as warm; numba then compiles in-process, which is still correct."""
+    from pathlib import Path
     return any(Path(__file__).with_name("__pycache__").glob(
         "_jitkernels.run_substeps-*.nbi"))
 
 
 def _precompile():
     """Fill numba's on-disk cache from a child process.  Any failure is
-    ignored: the in-process load that follows compiles, or fails and logs."""
+    ignored: the in-process load that follows compiles, or fails and logs.
+    (Imports here, not at the top: the physics' import time stays main's.)"""
+    import subprocess
+    from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     try:
         subprocess.run(
