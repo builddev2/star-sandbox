@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 
-from . import kinds, units
+from . import fastkernels, kinds, units
 from .body import KIND_BLACK_HOLE, KIND_STAR
 from .collisions import ImpactEvent
 
@@ -114,25 +114,7 @@ def apply(world, resolver, dt, integrator=None):
     if not victims or not attractors:
         return 0, None
 
-    worst_ratio, worst_i, worst_k = 0.0, None, None
-    for i in victims:
-        # Fragments are born a body-radius from where their parent died, which
-        # is deep inside the tidal radius that killed it -- without this they
-        # are re-shredded on the very next substep and the world fills with
-        # debris. The immunity tidal_disrupt already grants them is exactly
-        # long enough to carry them clear.
-        if world.time < world.bodies[i].no_collide_until:
-            continue
-        star_victim = world.bodies[i].kind == KIND_STAR
-        for k in attractors:
-            if k == i:
-                continue
-            # Only a black hole may shred a star.
-            if star_victim and world.bodies[k].kind != KIND_BLACK_HOLE:
-                continue
-            ratio = tidal_stress_ratio(world, i, k)
-            if ratio > worst_ratio:
-                worst_ratio, worst_i, worst_k = ratio, i, k
+    worst_ratio, worst_i, worst_k = _worst_tide(world, victims, attractors)
     if worst_ratio >= 1.0:
         event = _event(world, worst_i, "tidal")
         resolver.tidal_disrupt(world, worst_i, worst_k)
@@ -141,7 +123,13 @@ def apply(world, resolver, dt, integrator=None):
 
     vaporised = None
     ablated = False
-    for i in victims:
+    # Only a body already past its vaporisation point can ablate; finding
+    # them is one vectorised comparison, and the loop below -- unchanged --
+    # then visits just those, in the same order.
+    vapour_all = np.array([world.bodies[i].material.vapour_temperature_k
+                           for i in victims], dtype=np.float64)
+    hot = np.asarray(victims)[world.temperature[victims] > vapour_all]
+    for i in hot.tolist():
         if world.bodies[i].kind == KIND_STAR:
             continue                    # a star does not boil in its own light
         hottest = float(world.temperature[i])
@@ -168,6 +156,60 @@ def apply(world, resolver, dt, integrator=None):
     if ablated:
         _refresh(integrator, world)
     return 0, None
+
+
+def _worst_tide(world, victims, attractors):
+    """(ratio, i, k) of the largest ``tidal_stress_ratio`` over every eligible
+    victim/attractor pair, or ``(0.0, None, None)`` when none exceeds zero.
+
+    The vectorised form of the double loop ``apply`` used to run: the same
+    eligibility rules (immune fragments skipped, a star shredded only by a
+    hole, nobody by itself) and the same tie-break -- the first pair in
+    victim-major order wins -- so it picks exactly the pair the loop picked.
+    """
+    now = world.time
+    bodies = world.bodies
+    vic = [i for i in victims if not now < bodies[i].no_collide_until]
+    if not vic:
+        return 0.0, None, None
+    vi = np.asarray(vic)
+    ak = np.asarray(attractors)
+    star_victim = np.array([bodies[i].kind == KIND_STAR for i in vic])
+    hole_attr = np.array([bodies[k].kind == KIND_BLACK_HOLE for k in attractors])
+    tough = np.array([bodies[i].material.toughness for i in vic], dtype=np.float64)
+    found = fastkernels.call(
+        "worst_tide", world.pos, world.radius, world.mass, tough, vi,
+        star_victim, ak, hole_attr, units.G, units.AU_M, units.QD_STRENGTH_SI,
+        units.QD_STRENGTH_EXP, units.AUD2_TO_MS2)
+    if found is not None:
+        best, a, b = found
+        if a < 0:
+            return 0.0, None, None
+        return float(best), vic[a], attractors[b]
+
+    rel = world.pos[vi][:, None, :] - world.pos[ak][None, :, :]
+    d = np.hypot(rel[..., 0], rel[..., 1])
+    r = world.radius[vi]
+    m = world.mass[vi]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        tide = 2.0 * units.G * world.mass[ak][None, :] * r[:, None] / d ** 3
+        g_self = units.G * m / (r * r)
+        r_m = np.maximum(r * units.AU_M, 1.0e-3)
+        strength = (tough * units.QD_STRENGTH_SI * r_m ** units.QD_STRENGTH_EXP
+                    / r_m / units.AUD2_TO_MS2)
+        holding = (g_self + strength)[:, None]
+        ratio = np.where(holding > 0.0, tide / holding, math.inf)
+    ratio = np.where(r[:, None] <= 0.0, 0.0, ratio)
+    ratio = np.where(d <= 0.0, math.inf, ratio)
+    eligible = vi[:, None] != ak[None, :]
+    eligible &= ~star_victim[:, None] | hole_attr[None, :]
+    ratio = np.where(eligible & ~np.isnan(ratio), ratio, -math.inf)
+    flat = int(np.argmax(ratio))
+    a, b = divmod(flat, ratio.shape[1])
+    best = float(ratio[a, b])
+    if not best > 0.0:
+        return 0.0, None, None
+    return best, vic[a], attractors[b]
 
 
 def _refresh(integrator, world):

@@ -1,0 +1,3 @@
+# Optional: compiles the physics loop (25-95x faster physics). The app falls back
+# to the numpy path when numba is missing, so a failed install here is not fatal.
+numba>=0.60

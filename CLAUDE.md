@@ -72,6 +72,7 @@ Physics and state
 - **A craft is a one-way kind** (`kinds.ONE_WAY`; `collapse` refuses one) and offers **no Edit rows** (`edits.edit_fields` returns `()`); fuel and flight plan live in the Fly panel.
 - **A craft launches heliocentric, never into a parking orbit** (`tools.FlyTool._launch`); a 90-minute orbit would drive the global block level to its ceiling.
 - **A Hohmann transfer is planned from semi-major axes** (`tools._mean_radius`), then refined by `maneuver.refine_window`. It reaches the target's orbit, not a rendezvous.
+- **The compiled kernels are optional and load off the main thread** (`src/fastkernels.py`). Physics imports never import numba; callers go through `fastkernels.call`, which returns None (take the numpy path) until a background thread has warmed `src/_jitkernels.py`, and for good after any failure. Every numba kernel has a numpy twin that must stay equivalent (`tests/test_reference_kernels.py` runs both); `STARSANDBOX_NO_NUMBA=1` forces numpy. Scalars passed to a kernel are cast to the types `_jitkernels.warm` compiled, or the main thread compiles a second signature.
 - `World.MAX_BODIES` is 200 and must not be raised (O(n²) force kernel budget).
 - **Angles are radians** everywhere except the source tables in `src/scenarios.py`.
 

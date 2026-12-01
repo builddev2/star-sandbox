@@ -16,5 +16,8 @@ if ./.venv/bin/pip show pygame >/dev/null 2>&1; then
     ./.venv/bin/pip uninstall --quiet -y pygame
 fi
 ./.venv/bin/pip install --quiet -r requirements.txt || exit 1
+# numba is optional: without it the physics runs on numpy, just slower.
+./.venv/bin/pip install --quiet -r requirements-fast.txt \
+    || echo "numba unavailable; using the numpy physics path."
 
 exec ./.venv/bin/python -m src.app.main

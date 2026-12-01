@@ -17,6 +17,7 @@ From a terminal instead:
 
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-fast.txt   # optional: numba-compiled physics
 python -m src.app.main
 ```
 

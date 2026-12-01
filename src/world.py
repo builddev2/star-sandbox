@@ -15,6 +15,7 @@ This module imports numpy and nothing from pygame; selftest asserts that.
 
 import numpy as np
 
+from . import fastkernels
 from . import kinds, units
 from .body import Body, KIND_PLANET
 
@@ -213,9 +214,11 @@ class World:
         candidate = np.asarray(candidate, dtype=np.float64)
         if n < 2:
             return candidate
-        pos = self.pos[:n]
-        d = pos[:, None, :] - pos[None, :, :]
-        dist = np.sqrt(np.einsum("ijk,ijk->ij", d, d))
-        np.fill_diagonal(dist, np.inf)
-        nearest = dist.min(axis=1)
+        nearest = fastkernels.call("nearest_distance", self.pos, n)
+        if nearest is None:
+            pos = self.pos[:n]
+            d = pos[:, None, :] - pos[None, :, :]
+            dist = np.sqrt(np.einsum("ijk,ijk->ij", d, d))
+            np.fill_diagonal(dist, np.inf)
+            nearest = dist.min(axis=1)
         return np.maximum(np.minimum(candidate, 0.5 * nearest), self.radius[:n])
