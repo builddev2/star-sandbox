@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-python selftest.py                      # whole suite (1363 tests, ~3:40) -- give Bash timeout: 300000
+python selftest.py                      # whole suite (1380 tests, ~3:55) -- give Bash timeout: 300000
 python -m pytest tests/test_orbits.py    # one file
 python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one test
 python -m src.app.main                  # run the app
@@ -17,6 +17,8 @@ python -c "from src.app.main import probe; probe()"   # report what SDL actually
 The full suite outruns the Bash tool's 120 s default; `.claude/settings.json` raises the
 default to 300 s, and any subagent brief that ends in "run the suite" should still say so.
 Use single test files for the inner loop (`tests/test_maneuver.py` runs in under a second).
+Property tests use **Hypothesis** (in `requirements.txt`); every one is deterministic
+(`derandomize=True`) and kept to a few seconds per file.
 
 The venv at `.venv/` is created by `run.command`; use `./.venv/bin/python` if the system
 Python lacks pygame/numpy. The dependency is **pygame-ce** (`import pygame` is unchanged);
@@ -59,12 +61,12 @@ Physics and state
 - **Units are AU, solar masses, days.** `src/units.py` is the only place `G` or a conversion factor is defined.
 - **Never hold an array index across a frame.** `World.remove` swap-removes; store `body.id`, resolve with `World.index_of(id)` (`None` when gone).
 - **Every mutation of mass, radius or membership is followed by `Simulation.refresh()`**, or cached accelerations go stale.
-- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass across `units.STAR_MASS_THRESHOLD`.
+- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass (`kinds.kind_for_mass`: star from `units.STAR_MASS_THRESHOLD`, hole from `COLLAPSE_MASS_THRESHOLD`) on every path, collision and tidal fragments included: a fragment of stellar mass is a star.
 - **`World.contact_radius` is not `World.radius`.** Only `find_collisions`' did-they-touch test uses `contact_radius` (refreshed each frame from what is drawn); every outcome uses true `radius`. Any radius mutation resets `contact_radius` to match.
 - **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`edits._refresh_kind` returns early for a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
 - **A black hole is drawn, picked and contact-refreshed through `render/scale.visual_radii`**; physics never reads it.
 - **A black hole always takes the `i` slot in `find_collisions`** and always accretes: no graze, fragments or ejecta.
-- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m).
+- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m). Its gravity branch is the Benz & Asphaug fit floored at `QD_BINDING_FACTOR` (1.9) binding energies, because the fit is only valid to ~100 km; a pair touching from rest never disrupts.
 - **A maneuver node fires per substep, never per frame** (`sim.py`). `Simulation._next_burn_time` caches the soonest `due_time`; `refresh()` recomputes it, so every plan edit calls through there.
 - **A craft is a one-way kind** and offers **no Edit rows** (`edits.edit_fields` returns `()`); fuel and flight plan live in the Fly panel.
 - **A craft launches heliocentric, never into a parking orbit** (`tools.FlyTool._launch`); a 90-minute orbit would drive the global block level to its ceiling.

@@ -495,6 +495,8 @@ class CollisionResolver:
                 break
             body.event_id = event_id
             body.no_collide_until = until
+            # Kind follows mass: a crater's worth of a merging star is a star.
+            edits._refresh_kind(world, world.index_of(body.id))
         return idx
 
     def tidal_disrupt(self, world, i, k):
@@ -552,6 +554,8 @@ class CollisionResolver:
                 break
             body.event_id = event_id
             body.no_collide_until = until
+            # Kind follows mass: a piece of a shredded star is still a star.
+            edits._refresh_kind(world, world.index_of(body.id))
             made.append(world.index_of(body.id))
         return made
 
@@ -653,6 +657,8 @@ class CollisionResolver:
                 break
             body.event_id = event_id
             body.no_collide_until = world.time + IMMUNITY_RADII * r_big / max(v_esc, 1e-12)
+            # Kind follows mass: a fragment of stellar mass is a star, not debris.
+            edits._refresh_kind(world, world.index_of(body.id))
             made.append(world.index_of(body.id))
         return made
 

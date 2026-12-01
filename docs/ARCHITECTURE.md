@@ -21,7 +21,12 @@ or fast time scales.
   accelerations are not stale.
 - **Mass and density are set; radius is always derived** (`src/edits.py`). There is no
   code path allowed to produce an inconsistent mass/radius/density triple. Kind follows
-  mass: crossing `units.STAR_MASS_THRESHOLD` ignites a body, dropping below extinguishes it.
+  mass (`kinds.kind_for_mass`): crossing `units.STAR_MASS_THRESHOLD` ignites a body,
+  dropping below extinguishes it, and `units.COLLAPSE_MASS_THRESHOLD` collapses it. This
+  holds on **every** path, not only the edit scrub: every collision fragment, ejecta
+  piece and tidal fragment runs the same rule, so a 0.3 M☉ piece of a shattered star is
+  a star with a star's temperature, never "debris" (they used to be debris at 100,000 K,
+  and kept that label for ever).
 - **`World.contact_radius` is not `World.radius`.** Every collision *outcome* the physics
   computes (energy, impact parameter, disruption threshold, fragment count, ...) uses the
   true `radius`. Only the yes/no question "did these two touch" in `find_collisions` uses
@@ -49,6 +54,18 @@ or fast time scales.
   binding energy alone.** Binding energy alone puts the shatter point at roughly escape
   velocity, which is far too easy to reach; the real threshold has a material-strength branch
   (scaled by `Material.toughness`) that dominates for anything smaller than ~100 m.
+  **The gravity branch is the larger of the Benz & Asphaug fit and
+  `QD_BINDING_FACTOR` (1.9, Leinhardt & Stewart 2012's c*) times the specific binding
+  energy (4/5)πGρR².** The fit was made for targets of 1 cm to 100 km and its R^1.36
+  term grows more slowly than self-gravity's R², so extrapolated it crosses below
+  1.9 binding energies near 2×10⁴ km (about Neptune) and keeps falling: at the Sun it
+  was a fifth of the binding energy, and two Suns released from rest at contact --
+  which arrive at only their mutual escape speed -- shattered. Below that size the fit
+  is untouched. `tests/test_kind_invariant.py` checks the property from 1e-12 to
+  100 M☉: a touching pair at rest, struck head-on, never disrupts. (Measured while
+  fixing this, and not changed: a pair *started* in contact can still pass through
+  each other inside one coarse substep, because `k` climbs one notch per call, and
+  arrive far above escape speed; that is the adaptive timestep's business.)
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and

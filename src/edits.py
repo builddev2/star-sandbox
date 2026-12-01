@@ -17,9 +17,9 @@ about stars.
 Imports numpy and nothing from pygame -- ``tests/test_layering.py`` asserts it.
 """
 
-from . import materials, units
+from . import kinds, materials, units
 from .body import (DEFAULT_BLACK_HOLE_DISK, DEFAULT_BLACK_HOLE_SPIN,
-                   KIND_BLACK_HOLE, KIND_CRAFT, KIND_PLANET, KIND_STAR)
+                   KIND_BLACK_HOLE, KIND_CRAFT, KIND_STAR)
 
 #: A body may not be lighter than a small asteroid, nor heavier than the point
 #: where a star stops being possible -- past units.COLLAPSE_MASS_THRESHOLD the
@@ -136,22 +136,24 @@ def ignition_ratio(world, index):
 # --- writing ----------------------------------------------------------------------
 
 def _refresh_kind(world, index):
-    """Kind follows mass -- except that collapse is one-way, and so is a craft."""
+    """Kind follows mass (``kinds.kind_for_mass``) -- except that collapse is
+    one-way, and so is a craft.  Also run on every collision and tidal
+    fragment, so a piece of a star is a star."""
     body = world.bodies[index]
-    if body.kind in (KIND_BLACK_HOLE, KIND_CRAFT):
-        # Nothing un-collapses, and no amount of mass turns a shuttle into a
-        # star.  A craft is what it is.
-        return
     mass = float(world.mass[index])
-    if mass >= units.COLLAPSE_MASS_THRESHOLD:
+    kind = kinds.kind_for_mass(mass, body.kind)
+    if kind == body.kind:
+        if kind == KIND_STAR:
+            world.temperature[index] = units.star_temperature(mass)
+        return
+    if kind == KIND_BLACK_HOLE:
         collapse(world, index)
-    elif mass >= units.STAR_MASS_THRESHOLD:
-        body.kind = KIND_STAR
+        return
+    body.kind = kind
+    if kind == KIND_STAR:
         # Pinned immediately, not on the next thermal step, so the readout can
         # never show a star at a planet's temperature.
         world.temperature[index] = units.star_temperature(mass)
-    elif body.kind == KIND_STAR:
-        body.kind = KIND_PLANET
 
 
 def set_mass(world, index, mass):
