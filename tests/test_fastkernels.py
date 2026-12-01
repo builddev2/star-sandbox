@@ -240,3 +240,38 @@ def test_background_warm_up_switches_on_in_a_fresh_process():
     events, world = _run(*SCENARIOS["black_hole_25d"])
     assert got["seq"] == [list(e) for e in events]
     assert np.allclose(got["pos"], world.pos[:world.n], rtol=0, atol=1e-9)
+
+
+_APP_CHILD = r"""
+import faulthandler, os, sys
+faulthandler.dump_traceback_later(90, exit=True)     # a hang prints every stack
+from src.app.main import App
+from src import fastkernels
+app = App(fullscreen=False, saves_dir=sys.argv[1])
+for _ in range(60):                 # the start menu, real 60 fps clock
+    app.step_once()
+app.state.start_new()
+for _ in range(240):
+    app.step_once()
+print("frames ok", fastkernels.state)
+"""
+
+
+@pytest.mark.parametrize("cache", ["warm", "cold"])
+def test_app_loop_never_hangs_while_the_kernels_load(cache, tmp_path):
+    """The real frame loop (real clock, start menu, then play) while the
+    background loader imports numba and loads or compiles the kernels, under
+    a hard timeout: a loader that ever waits on the frame loop (an idle-time
+    gate tried once did) must fail here, not hang.  ``cold`` points numba at
+    an empty cache, so the loader compiles in-process for the whole run."""
+    e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    e.pop("STARSANDBOX_NO_NUMBA", None)
+    if cache == "cold":
+        e["NUMBA_CACHE_DIR"] = str(tmp_path / "numba")
+    out = subprocess.run([sys.executable, "-c", _APP_CHILD, str(tmp_path / "saves")],
+                         cwd=ROOT, env=e, capture_output=True, text=True, timeout=150)
+    assert out.returncode == 0, out.stderr[-4000:]
+    last = out.stdout.strip().splitlines()[-1].split()
+    assert last[:2] == ["frames", "ok"]
+    assert last[2] in (("loading", "ready") if fastkernels.ACTIVE else ("loading", "ready", "failed"))
+
