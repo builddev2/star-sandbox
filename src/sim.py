@@ -14,9 +14,10 @@ import time
 
 import numpy as np
 
-from . import destruction, maneuver, orbits, scenarios, thermal
+from . import destruction, fastkernels, maneuver, orbits, scenarios, thermal, units
+from .body import KIND_BLACK_HOLE, KIND_STAR
 from .collisions import CollisionResolver
-from .integrator import Integrator
+from .integrator import DT_BASE, ETA, MAX_K, SOFTENING, Integrator
 
 #: Milliseconds of a 60fps frame we are willing to spend on physics.
 DEFAULT_BUDGET_S = 0.012
@@ -37,6 +38,7 @@ class Simulation:
         #: layer to draw.  Cleared at the top of every advance() call.
         self.impacts = []
         self._seed = seed
+        self._chunk = 1
         #: The soonest maneuver node anywhere in the world, cached so the
         #: substep loop below is one float comparison rather than a scan.
         #: Kept current by refresh(), reset(), and every burn that fires.
@@ -82,11 +84,44 @@ class Simulation:
         started = time.perf_counter()
         done = 0.0
         world = self.world
+        fast = None
+        # Carried between calls, so the first chunk of a frame is sized from
+        # the last measured substep cost instead of a guess.
+        chunk = self._chunk
+        t2 = -1.0
         while done < days:
-            self.integrator.choose_k(world)
-            dt = min(self.integrator.dt, days - done)
-            self._prev[:world.n] = world.pos[:world.n]
-            self.integrator.step(world, dt)
+            if fast is None:
+                fast = self._fast_args()
+            if fast is not False:
+                t0 = time.perf_counter()
+                steps, now, k, done, code, dt, t2 = fastkernels.run_substeps(
+                    world.pos, world.vel, world.acc, world.mass, world.radius,
+                    world.contact_radius, world.n, world.time, self.integrator.k,
+                    done, days, self._next_burn_time, chunk, self._prev, t2,
+                    *fast)
+                world.time = now
+                self.integrator.k = k
+                self.integrator.dt = DT_BASE / 2 ** k
+                if code == fastkernels.EXIT_DONE:
+                    # Size the next chunk to at most 2 ms of work and never past the
+                    # budget left, so the overrun stays under one substep as before.
+                    t1 = time.perf_counter()
+                    left = budget_s - (t1 - started)
+                    if left <= 0.0:
+                        break
+                    per = (t1 - t0) / max(steps, 1)
+                    chunk = max(1, min(4096, int(min(2e-3, left) / max(per, 1e-7))))
+                    self._chunk = max(1, min(4096, int(2e-3 / max(per, 1e-7))))
+                    continue
+                # The step just taken needs Python to finish it: fall through
+                # to exactly the tail the per-substep loop runs.
+            else:
+                self.integrator.choose_k(world)
+                dt = min(self.integrator.dt, days - done)
+                self._prev[:world.n] = world.pos[:world.n]
+                self.integrator.step(world, dt)
+            came_from_fast = fast is not False
+            t2 = -1.0
             # Per substep, never per frame.  At one year a second a frame
             # is six days of simulated time, and a node checked only at
             # frame boundaries would fire up to six days late -- millions
@@ -109,6 +144,11 @@ class Simulation:
                 self.events += d_count
             if d_event is not None:
                 self.impacts.append(d_event)
+            # Membership, mass, kind or temperature may have changed; re-derive
+            # the compiled loop's inputs before it runs again.  A body still
+            # ablating keeps the Python path without re-deriving every substep.
+            if came_from_fast or count or d_count:
+                fast = None
             done += dt
             if time.perf_counter() - started >= budget_s:
                 break
@@ -124,16 +164,48 @@ class Simulation:
         self.last_ratio = done / days
         return done
 
+    def _fast_args(self):
+        """Inputs for fastkernels.run_substeps, or False when a substep needs
+        the Python path: no numba, fewer than two bodies, or a body hot enough
+        to ablate (ablation changes mass every substep)."""
+        world = self.world
+        n = world.n
+        if not fastkernels.AVAILABLE or n < 2:
+            return False
+        bodies = world.bodies[:n]
+        kinds = [b.kind for b in bodies]
+        for i in range(n):
+            if kinds[i] in (KIND_STAR, KIND_BLACK_HOLE):
+                continue
+            if world.temperature[i] > bodies[i].material.vapour_temperature_k:
+                return False
+        vic = [i for i in range(n) if kinds[i] != KIND_BLACK_HOLE]
+        att = [i for i in range(n) if kinds[i] in (KIND_STAR, KIND_BLACK_HOLE)]
+        eid = np.array([b.event_id for b in bodies], dtype=np.int64)
+        ncu = np.array([b.no_collide_until for b in bodies], dtype=np.float64)
+        tough = np.array([bodies[i].material.toughness for i in vic], dtype=np.float64)
+        return (eid, ncu, tough, np.array(vic, dtype=np.int64),
+                np.array([kinds[i] == KIND_STAR for i in vic], dtype=np.bool_),
+                np.array(att, dtype=np.int64),
+                np.array([kinds[i] == KIND_BLACK_HOLE for i in att], dtype=np.bool_),
+                SOFTENING * SOFTENING, units.G, DT_BASE, MAX_K, ETA,
+                units.AU_M, units.QD_STRENGTH_SI, units.QD_STRENGTH_EXP,
+                units.AUD2_TO_MS2)
+
     # --- trails -----------------------------------------------------------------
 
     def update_trails(self):
         """Sample every body's trail once per frame, never per substep."""
         world = self.world
-        for i in range(world.n):
-            attractor = orbits.dominant_attractor(world, i)
-            if attractor is None:
-                angle = None
-            else:
-                rel = world.pos[i] - world.pos[attractor]
-                angle = math.atan2(float(rel[1]), float(rel[0]))
-            world.bodies[i].trail.maybe_append(world.pos[i], angle)
+        n = world.n
+        if n == 0:
+            return
+        attractors = orbits.dominant_attractors(world)
+        idx = np.array([i if k is None else k for i, k in enumerate(attractors)])
+        rel = world.pos[:n] - world.pos[idx]
+        angles = np.arctan2(rel[:, 1], rel[:, 0]).tolist()
+        bodies = world.bodies
+        pos = world.pos
+        for i in range(n):
+            bodies[i].trail.maybe_append(
+                pos[i], None if attractors[i] is None else angles[i])

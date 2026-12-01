@@ -39,7 +39,7 @@ import math
 
 import numpy as np
 
-from . import units
+from . import fastkernels, units
 from .body import KIND_BLACK_HOLE, KIND_STAR
 
 
@@ -96,15 +96,17 @@ def equilibrium_temperatures(world):
     albedo = np.array([world.bodies[i].material.albedo for i in range(n)],
                       dtype=np.float64)
 
-    delta = pos[:, None, :] - pos[None, :, :]
-    dist2 = np.einsum("ijk,ijk->ij", delta, delta)
-    # A body does not warm itself, and two bodies at the same point would
-    # divide by zero rather than reach an infinite temperature.
-    np.fill_diagonal(dist2, np.inf)
-    dist2 = np.where(dist2 > 0.0, dist2, np.inf)
-
-    flux = (temps ** 4 * radius ** 2)[None, :] / dist2
-    absorbed = (1.0 - albedo) * 0.25 * flux.sum(axis=1)
+    if fastkernels.AVAILABLE:
+        flux_sum = fastkernels.absorbed_flux(world.pos, temps ** 4 * radius ** 2, n)
+    else:
+        delta = pos[:, None, :] - pos[None, :, :]
+        dist2 = np.einsum("ijk,ijk->ij", delta, delta)
+        # A body does not warm itself, and two bodies at the same point would
+        # divide by zero rather than reach an infinite temperature.
+        np.fill_diagonal(dist2, np.inf)
+        dist2 = np.where(dist2 > 0.0, dist2, np.inf)
+        flux_sum = ((temps ** 4 * radius ** 2)[None, :] / dist2).sum(axis=1)
+    absorbed = (1.0 - albedo) * 0.25 * flux_sum
     return np.clip(absorbed + units.CMB_TEMPERATURE_K ** 4, 0.0, None) ** 0.25
 
 

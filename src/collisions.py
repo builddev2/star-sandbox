@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import kinds, thermal, units
+from . import fastkernels, kinds, thermal, units
 from .body import KIND_BLACK_HOLE, KIND_DEBRIS, KIND_PLANET, KIND_STAR
 
 
@@ -68,6 +68,32 @@ class ImpactEvent:
     on_star: bool
 
 
+def _swept_numpy(p0, p1, step, contact):
+    """The numpy form of the swept test: broadphase on swept boxes, then the
+    exact test per candidate.  Returns hit=None when nothing touches."""
+    lo = np.minimum(p0, p1) - contact[:, None]
+    hi = np.maximum(p0, p1) + contact[:, None]
+    cand = (lo[None, :, 0] <= hi[:, None, 0]) & (lo[:, None, 0] <= hi[None, :, 0])
+    cand &= (lo[None, :, 1] <= hi[:, None, 1]) & (lo[:, None, 1] <= hi[None, :, 1])
+    rows, cols = np.nonzero(np.triu(cand, 1))
+    if rows.size == 0:
+        return (None,) * 7
+    r0 = p0[cols] - p0[rows]
+    d = step[cols] - step[rows]
+    dd = d[:, 0] * d[:, 0] + d[:, 1] * d[:, 1]
+    rd = r0[:, 0] * d[:, 0] + r0[:, 1] * d[:, 1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = np.where(dd > 0.0, -rd / dd, 0.0)
+    np.clip(s, 0.0, 1.0, out=s)
+    closest = r0 + s[:, None] * d
+    dist2 = closest[:, 0] * closest[:, 0] + closest[:, 1] * closest[:, 1]
+    touch = contact[rows] + contact[cols]
+    hit = np.flatnonzero(dist2 < touch * touch)
+    if hit.size == 0:
+        return (None,) * 7
+    return rows, cols, s, dd, r0, d, hit
+
+
 def find_collisions(world, prev_pos):
     """Every pair whose swept paths came within the sum of their radii.
 
@@ -82,43 +108,30 @@ def find_collisions(world, prev_pos):
     p0 = prev_pos[:n]
     p1 = world.pos[:n]
     step = p1 - p0
-
-    # r0[i, j] = p0[j] - p0[i];  d[i, j] = step[j] - step[i]
-    r0 = p0[None, :, :] - p0[:, None, :]
-    d = step[None, :, :] - step[:, None, :]
-
-    dd = np.einsum("ijk,ijk->ij", d, d)
-    rd = np.einsum("ijk,ijk->ij", r0, d)
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        s = np.where(dd > 0.0, -rd / dd, 0.0)
-    np.clip(s, 0.0, 1.0, out=s)
-
-    closest = r0 + s[:, :, None] * d
-    dist2 = np.einsum("ijk,ijk->ij", closest, closest)
-
-    # Detection uses the contact radius -- what is drawn, clamped so it can
-    # never reach a neighbour's orbit (render/scale.py) -- so aiming at what
-    # the eye sees actually connects.  Every outcome computed below (energy,
-    # impact parameter, disruption threshold, ...) uses the true radius:
-    # only the yes/no question of contact is answered by what is on screen.
     radii = world.radius[:n]
     contact = world.contact_radius[:n]
-    touch = contact[:, None] + contact[None, :]
-    hit = dist2 < touch * touch
-    np.fill_diagonal(hit, False)
-    hit = np.triu(hit)
 
-    rows, cols = np.nonzero(hit)
-    if rows.size == 0:
-        return []
+    if fastkernels.AVAILABLE:
+        rows, cols, vals = fastkernels.swept_hits(p0, p1, contact, n)
+        if rows.size == 0:
+            return []
+        hit = np.arange(rows.size)
+        s = vals[:, 0]
+        dd = vals[:, 1]
+        r0 = vals[:, 2:4]
+        d = vals[:, 4:6]
+    else:
+        rows, cols, s, dd, r0, d, hit = _swept_numpy(p0, p1, step, contact)
+        if hit is None:
+            return []
 
     mass = world.mass[:n]
     vel = world.vel[:n]
     bodies = world.bodies
     now = world.time
     out = []
-    for a, b in zip(rows.tolist(), cols.tolist()):
+    for h in hit.tolist():
+        a, b = int(rows[h]), int(cols[h])
         ba, bb = bodies[a], bodies[b]
         if (ba.event_id and ba.event_id == bb.event_id
                 and now < ba.no_collide_until):
@@ -147,15 +160,15 @@ def find_collisions(world, prev_pos):
         # contact distance, and would call a dead-centre fall a graze.  No
         # relative motion at all means nothing but gravity acts, and gravity
         # pulls along the line of centres: head-on.
-        dd_ab = float(dd[a, b])
+        dd_ab = float(dd[h])
         if dd_ab > 0.0:
-            rx, ry = r0[a, b]
-            dx, dy = d[a, b]
+            rx, ry = r0[h]
+            dx, dy = d[h]
             offset = abs(float(rx * dy - ry * dx)) / math.sqrt(dd_ab)
         else:
             offset = 0.0
         impact_b = min(offset / sep, 1.0) if sep > 0.0 else 0.0
-        out.append(Collision(big, small, float(s[a, b]), v_rel, v_impact, impact_b))
+        out.append(Collision(big, small, float(s[h]), v_rel, v_impact, impact_b))
 
     out.sort(key=lambda c: c.s)
     return out

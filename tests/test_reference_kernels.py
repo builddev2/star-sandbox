@@ -238,6 +238,7 @@ def test_dominant_attractor_matches_pairwise_reference(seed):
             want = _ref_dominant(w, i)
             assert orbits.dominant_attractor(w, i) == want
             non_trivial += want not in (None, heaviest)
+        assert orbits.dominant_attractors(w) == [_ref_dominant(w, i) for i in range(w.n)]
     assert non_trivial > 0
 
 
@@ -251,6 +252,7 @@ def test_dominant_attractor_edge_cases():
     w.add("d", rock, 1e-4, 1e-5, (1.0, 0.0), (0.0, 0.0))
     for i in range(w.n):
         assert orbits.dominant_attractor(w, i) == _ref_dominant(w, i)
+    assert orbits.dominant_attractors(w) == [_ref_dominant(w, i) for i in range(w.n)]
 
 
 # --- tidal worst pair -----------------------------------------------------------

@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from . import units
+from . import fastkernels, units
 from .units import G
 
 
@@ -425,6 +425,58 @@ def dominant_attractor(world, index):
         return heaviest
     candidates = np.flatnonzero(ok)
     return int(candidates[np.argmin(hill[candidates])])
+
+
+def dominant_attractors(world):
+    """``dominant_attractor`` for every body at once, as a list (None where
+    that returns None).
+
+    The same rule, evaluated as n x n arrays instead of n separate O(n)
+    passes: one numpy pass in place of n, which is what makes sampling every
+    trail once a frame affordable at the 200-body cap.
+    """
+    n = world.n
+    if n < 2:
+        return [None] * n
+    pos = world.pos[:n]
+    vel = world.vel[:n]
+    mass = world.mass[:n]
+    heaviest = int(np.argmax(mass))
+    if fastkernels.AVAILABLE:
+        from_primary = pos - pos[heaviest]
+        a = np.sqrt(np.einsum("ij,ij->i", from_primary, from_primary))
+        hill = units.hill_radius(mass, mass[heaviest], a)
+        idx = fastkernels.dominant_attractors(world.pos, world.vel, world.mass,
+                                              hill, heaviest, n, G)
+        return [None if k < 0 else k for k in idx.tolist()]
+
+    # [i, j]: candidate j seen from body i, exactly as dominant_attractor(i).
+    dx = pos[None, :, 0] - pos[:, None, 0]
+    dy = pos[None, :, 1] - pos[:, None, 1]
+    r = np.sqrt(dx * dx + dy * dy)
+    np.fill_diagonal(r, np.inf)
+    r[r <= 0.0] = np.inf
+    dvx = vel[None, :, 0] - vel[:, None, 0]
+    dvy = vel[None, :, 1] - vel[:, None, 1]
+    v2 = dvx * dvx + dvy * dvy
+
+    from_primary = pos - pos[heaviest]
+    a = np.sqrt(np.einsum("ij,ij->i", from_primary, from_primary))
+    hill = units.hill_radius(mass, mass[heaviest], a)
+
+    mu = G * (mass[None, :] + mass[:, None])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        bound = (0.5 * v2 - mu / r) < 0.0
+    ok = (mass[None, :] > mass[:, None]) & (r < hill[None, :]) & bound
+    np.fill_diagonal(ok, False)
+    ok[:, heaviest] = False
+
+    masked = np.where(ok, hill[None, :], np.inf)
+    best = np.argmin(masked, axis=1)
+    has = ok.any(axis=1)
+    out = np.where(has, best, heaviest).tolist()
+    out[heaviest] = None
+    return out
 
 
 def circular_velocity(world, attractor, rel, sense=None):
