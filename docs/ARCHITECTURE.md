@@ -18,7 +18,13 @@ or fast time scales.
   which returns `None` when the body is gone.
 - **Every mutation of mass, radius or membership must be followed by
   `Simulation.refresh()`** (which calls `integrator.refresh(world)`) so the cached
-  accelerations are not stale.
+  accelerations are not stale. Inside the substep loop the two mutators refresh the
+  integrator they are handed: `CollisionResolver.resolve` after a collision, and
+  `destruction.apply` after *any* change, ablation included, though ablation destroys
+  nothing and counts 0. The loop used to refresh only on that count, so while a body
+  boiled every next half-kick pulled its neighbours with mass it no longer had and
+  gravity stopped conserving momentum (`tests/test_ablation_gravity.py`: 7e-7 of the
+  world's momentum per substep, against 4e-17 of roundoff).
 - **Mass and density are set; radius is always derived** (`src/edits.py`). There is no
   code path allowed to produce an inconsistent mass/radius/density triple. Kind follows
   mass (`kinds.kind_for_mass`): crossing `units.STAR_MASS_THRESHOLD` ignites a body,

@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-python selftest.py                      # whole suite (1421 tests, ~3:50) -- give Bash timeout: 300000
+python selftest.py                      # whole suite (1427 tests, ~4:00) -- give Bash timeout: 300000
 python -m pytest tests/test_orbits.py    # one file
 python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one test
 python -m src.app.main                  # run the app
