@@ -159,10 +159,6 @@ class World:
         return self.radius[:self.n]
 
     @property
-    def contact_radii(self):
-        return self.contact_radius[:self.n]
-
-    @property
     def temperatures(self):
         return self.temperature[:self.n]
 
@@ -171,13 +167,6 @@ class World:
     def total_momentum(self):
         n = self.n
         return (self.mass[:n, None] * self.vel[:n]).sum(axis=0)
-
-    def center_of_mass(self):
-        n = self.n
-        total = self.mass[:n].sum()
-        if total <= 0.0:
-            return np.zeros(2)
-        return (self.mass[:n, None] * self.pos[:n]).sum(axis=0) / total
 
     def kinetic_energy(self):
         n = self.n

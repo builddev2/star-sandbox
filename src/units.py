@@ -202,15 +202,11 @@ COLLAPSE_MASS_THRESHOLD = 150.0
 #: The dark disc a black hole casts is not the horizon -- light bending magnifies
 #: it to sqrt(27)/2 horizon radii, about 2.6x.
 SHADOW_FACTOR = math.sqrt(27.0) / 2.0
-#: Where photons orbit in circles, at 1.5 horizon radii.
-PHOTON_SPHERE_FACTOR = 1.5
 
 #: Hawking temperature of a one-solar-mass hole, kelvin.  Sixty nanokelvin --
 #: far below the 2.7 K microwave background, which is why a stellar-mass hole
 #: absorbs more than it radiates and grows instead of evaporating.
 HAWKING_T_SUN_K = 6.169e-8
-#: Evaporation time of a one-solar-mass hole, years.  Scales as M^3.
-EVAPORATION_SUN_YEARS = 2.1e67
 
 #: Main-sequence mass-radius exponent, used only to give a black hole a drawable
 #: apparent size: the disk is roughly as big as the star that made it.
@@ -225,11 +221,6 @@ def schwarzschild_radius(mass):
 def shadow_radius(mass):
     """Radius of the dark disc an observer actually sees, in AU."""
     return SHADOW_FACTOR * schwarzschild_radius(mass)
-
-
-def photon_sphere_radius(mass):
-    """Radius at which light orbits in a circle, in AU."""
-    return PHOTON_SPHERE_FACTOR * schwarzschild_radius(mass)
 
 
 def _kerr_isco_gm_c2(spin):
@@ -275,11 +266,6 @@ def hawking_temperature_k(mass):
     return HAWKING_T_SUN_K / mass if mass > 0.0 else math.inf
 
 
-def evaporation_years(mass):
-    """How long the hole takes to evaporate, years.  Scales as M^3."""
-    return EVAPORATION_SUN_YEARS * max(float(mass), 0.0) ** 3
-
-
 def apparent_radius(mass):
     """The size a black hole is *drawn* from, in AU -- not a physical radius.
 
@@ -290,11 +276,6 @@ def apparent_radius(mass):
     big as the star that made the hole.  **Physics must never read this.**
     """
     return SUN_RADIUS * max(float(mass), 0.0) ** APPARENT_RADIUS_EXP
-
-
-def circular_speed(mu, radius):
-    """Speed of a circular orbit of radius ``radius`` about gravitational parameter mu."""
-    return math.sqrt(mu / radius)
 
 
 # --- Radiation and temperature ------------------------------------------------------

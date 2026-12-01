@@ -33,7 +33,7 @@ from ..render.widgets import (Control, Metrics, draw_button, draw_panel,
 from . import tools as tools_module
 from .config import WINDOW_FRACTIONS
 from .saves import SLOTS
-from .state import DIALOG_LOAD, DIALOG_SAVES, DIALOG_START, NAME_MAX
+from .state import DIALOG_LOAD, DIALOG_START, NAME_MAX
 
 #: Milliseconds a stepper is held before it starts repeating, and the gap
 #: between repeats after that.  A deliberate single click never repeats, while
@@ -150,7 +150,6 @@ class UiLayer:
         self.panels = []
         self.metrics = None
         self.mouse = (-1, -1)
-        self.hover_id = None
         #: Rectangle of the help panel while it is open.  Its presence is what
         #: makes the help modal: a click anywhere else puts it away, the way
         #: every dialog a child has ever met behaves.
@@ -705,7 +704,6 @@ class UiLayer:
                 self.perform(self._pressed, state, ctx)
                 return True
             control = self.control_at(event.pos)
-            self.hover_id = control.id if control is not None else None
             return self._press_on_ui
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:

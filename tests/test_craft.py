@@ -29,7 +29,7 @@ def test_metres_per_second_round_trips():
 
 
 def test_earth_orbital_speed_is_about_30_km_per_second():
-    speed = units.circular_speed(units.G, 1.0)
+    speed = (units.G / 1.0) ** 0.5
     assert 29000.0 < units.to_ms(speed) < 30000.0
 
 

@@ -505,10 +505,6 @@ class LaunchTool(TargetLock, Tool):
                   preset.label, palette.TEXT_DIM)
 
 
-#: Retained for callers that predate black holes and only ever meant the
-#: ordinary case.
-EDIT_FIELDS = edits.PLANET_EDIT_FIELDS
-
 #: Screen pixels of horizontal drag per scrub notch.
 DRAG_PIXELS_PER_NOTCH = 6.0
 
@@ -540,8 +536,8 @@ class EditTool(Tool):
 
         A hotkey never passes through ``UiLayer.perform``, so it cannot lean on
         anything the panel knows -- it has to ask the same question the panel
-        asked.  Bounding Up/Down with the module-level ``EDIT_FIELDS`` instead
-        was harmless while every kind had three fields; a planet now has four
+        asked.  Bounding Up/Down with one fixed tuple of fields instead was
+        harmless while every kind had three fields; a planet now has four
         and a star three, and the two must not be confused.
         """
         index = state.selected_index
