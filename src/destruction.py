@@ -96,11 +96,19 @@ def _event(world, i, outcome):
     )
 
 
-def apply(world, resolver, dt):
+def apply(world, resolver, dt, integrator=None):
     """Tidal disruption and thermal ablation near a star or a black hole.
 
     Returns ``(count, event)`` -- the number of bodies destroyed (0 or 1)
     this call, and an :class:`ImpactEvent` describing it, or ``None``.
+
+    ``integrator``, when given, is refreshed after *any* change of mass or
+    membership, as ``CollisionResolver.resolve`` refreshes after a collision
+    -- ablation included, though it destroys nothing and counts 0.  Pass it
+    whenever the world will be stepped afterwards: ablation used to leave the
+    cached accelerations computed from the old masses, so the next half-kick
+    pulled every neighbour with mass the boiling body no longer had, and
+    gravity stopped conserving momentum.
     """
     victims, attractors = _bodies_and_attractors(world)
     if not victims or not attractors:
@@ -128,9 +136,11 @@ def apply(world, resolver, dt):
     if worst_ratio >= 1.0:
         event = _event(world, worst_i, "tidal")
         resolver.tidal_disrupt(world, worst_i, worst_k)
+        _refresh(integrator, world)
         return 1, event
 
     vaporised = None
+    ablated = False
     for i in victims:
         if world.bodies[i].kind == KIND_STAR:
             continue                    # a star does not boil in its own light
@@ -148,9 +158,19 @@ def apply(world, resolver, dt):
         world.mass[i] = new_mass
         world.radius[i] = units.radius_from_mass_density(new_mass, density)
         kinds.assign(world, i)
+        ablated = True
 
     if vaporised is not None:
         event = _event(world, vaporised, "vaporise")
         world.remove(vaporised)
+        _refresh(integrator, world)
         return 1, event
+    if ablated:
+        _refresh(integrator, world)
     return 0, None
+
+
+def _refresh(integrator, world):
+    """Recompute cached accelerations after a change of mass or membership."""
+    if integrator is not None:
+        integrator.refresh(world)

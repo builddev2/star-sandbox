@@ -100,9 +100,12 @@ class Simulation:
             self.events += count
             if event is not None:
                 self.impacts.append(event)
-            d_count, d_event = destruction.apply(world, self.resolver, dt)
+            # Refreshes the integrator itself after any change of mass, as
+            # resolve() does: ablation changes mass without destroying
+            # anything, so d_count alone cannot say when one is due.
+            d_count, d_event = destruction.apply(world, self.resolver, dt,
+                                                 self.integrator)
             if d_count:
-                self.integrator.refresh(world)
                 self.events += d_count
             if d_event is not None:
                 self.impacts.append(d_event)

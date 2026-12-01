@@ -8,8 +8,16 @@ step instead of four.
 
 **Power-of-two block timesteps.**  A continuously varying dt destroys symplecticity and
 smuggles the secular drift back in, so dt is restricted to ``DT_BASE / 2**k``.  ``k`` is
-chosen once per frame from the tightest pair in the system and is allowed to move by at
-most one notch per frame, which stops it chattering between two values.
+chosen every substep from the tightest pair in the system.  It **refines at once** but
+coarsens by at most one notch per call, which stops it chattering between two values.
+
+Refinement is never rate-limited because a step far longer than a pair's dynamical
+time is not a slightly worse step, it is a wrong one.  Two Suns placed touching, at
+rest, have a dynamical time of 0.04 days; at the default level (0.5 days) climbing a
+notch a call, the first steps were up to a hundred times too long, the pair leapt
+into or through each other inside one Verlet step, and the collision was measured at
+up to 74 times their escape speed and shattered them.  A Throw, an edit or a loaded
+save can create that situation at any frame.
 """
 
 import numpy as np
@@ -94,13 +102,19 @@ class Integrator:
         return float(np.sqrt(t2.min()))
 
     def choose_k(self, world, allow_jump=1):
-        """Pick the block level for this frame, moving at most ``allow_jump`` notches."""
+        """Pick the block level for the next step.
+
+        Refines straight to the level the tightest pair needs; coarsens by at
+        most ``allow_jump`` notches, so the level cannot chatter.
+        """
         target = ETA * self.dynamical_time(world)
         target = max(target, DT_BASE / 2 ** MAX_K)
         wanted = int(np.ceil(np.log2(DT_BASE / target))) if target < DT_BASE else 0
         wanted = int(np.clip(wanted, 0, MAX_K))
         if wanted > self.k:
-            self.k = min(wanted, self.k + allow_jump)
+            # Never rate-limited: a step longer than the pair's dynamical
+            # time lets it leap through itself (see the module docstring).
+            self.k = wanted
         elif wanted < self.k:
             self.k = max(wanted, self.k - allow_jump)
         self.dt = DT_BASE / 2 ** self.k

@@ -392,7 +392,9 @@ and imports no pygame.
    interleaved adds and removes.
 9. **Anti-tunnelling** — a body moving fast enough to pass a planet entirely
    within one substep still registers the collision.
-10. **Block timestep** — `choose_k` never moves more than one notch per call.
+10. **Block timestep** — `choose_k` never coarsens more than one notch per call, and
+    refines at once (amended: a one-notch climb let a pair started in contact leap
+    through itself in one coarse step; see `docs/ARCHITECTURE.md`).
 
 Plus a smoke test booting the real application under `SDL_VIDEODRIVER=dummy` and
 rendering 100 frames, so rendering crashes surface without needing a display.

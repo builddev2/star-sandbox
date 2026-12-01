@@ -18,7 +18,13 @@ or fast time scales.
   which returns `None` when the body is gone.
 - **Every mutation of mass, radius or membership must be followed by
   `Simulation.refresh()`** (which calls `integrator.refresh(world)`) so the cached
-  accelerations are not stale.
+  accelerations are not stale. Inside the substep loop the two mutators refresh the
+  integrator they are handed: `CollisionResolver.resolve` after a collision, and
+  `destruction.apply` after *any* change, ablation included, though ablation destroys
+  nothing and counts 0. The loop used to refresh only on that count, so while a body
+  boiled every next half-kick pulled its neighbours with mass it no longer had and
+  gravity stopped conserving momentum (`tests/test_ablation_gravity.py`: 7e-7 of the
+  world's momentum per substep, against 4e-17 of roundoff).
 - **Mass and density are set; radius is always derived** (`src/edits.py`). There is no
   code path allowed to produce an inconsistent mass/radius/density triple. Kind follows
   mass (`kinds.kind_for_mass`): crossing `units.STAR_MASS_THRESHOLD` ignites a body,
@@ -83,10 +89,12 @@ or fast time scales.
   was a fifth of the binding energy, and two Suns released from rest at contact --
   which arrive at only their mutual escape speed -- shattered. Below that size the fit
   is untouched. `tests/test_kind_invariant.py` checks the property from 1e-12 to
-  100 M☉: a touching pair at rest, struck head-on, never disrupts. (Measured while
-  fixing this, and not changed: a pair *started* in contact can still pass through
-  each other inside one coarse substep, because `k` climbs one notch per call, and
-  arrive far above escape speed; that is the adaptive timestep's business.)
+  100 M☉: a touching pair at rest, struck head-on, never disrupts.
+  `tests/test_contact_approach.py` checks the same through `Simulation.advance`: a pair
+  released from rest (touching, overlapping or a little apart) arrives at no more than
+  its escape speed. It used to arrive at up to 74 times it, because the block level
+  refined one notch per call and the first steps were far longer than the pair's
+  dynamical time (see Velocity Verlet below).
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and
@@ -320,8 +328,14 @@ or fast time scales.
   the planet's shadow cut across it, the near half in front.
 - **Velocity Verlet, not RK4** (`integrator.py`). Symplectic: bounded oscillatory energy
   error rather than the secular inward spiral RK4 gives over thousands of orbits. dt is
-  restricted to `DT_BASE / 2**k` — a continuously varying dt destroys symplecticity — and
-  `k` moves at most one notch per frame so it cannot chatter.
+  restricted to `DT_BASE / 2**k` — a continuously varying dt destroys symplecticity. `k`
+  is chosen every substep: it **refines at once** to what the tightest pair needs, and
+  coarsens at most one notch per call so it cannot chatter. Refinement is not
+  rate-limited because a step far longer than a pair's dynamical time is wrong, not
+  merely coarse: a Throw, an edit or a loaded save can leave two bodies touching while
+  the level is set for planets, and climbing one notch a call, two Suns touching at rest
+  (dynamical time 0.04 days, first step 0.5 days) leapt into each other inside one
+  Verlet step, were measured at 74 times their escape speed, and shattered.
 - **The physics wall-clock budget is not optional** (`sim.py`, `DEFAULT_BUDGET_S`). At ten
   years per second the integrator wants thousands of substeps per frame; without the cap
   the window stops responding. It degrades to slow motion and the HUD reports `last_ratio`.
@@ -333,7 +347,13 @@ or fast time scales.
   accretion, a hit-and-run graze, or disruption from the specific impact energy against
   `disruption_threshold` and the impact angle against the target's own critical impact
   parameter — a graze needs both a shallow angle and a projectile heavy enough to survive
-  being deflected (`GRAZE_MIN_MASS_RATIO`). Fragment speeds and the largest-remnant mass
+  being deflected (`GRAZE_MIN_MASS_RATIO`). **The impact parameter `b` is the
+  perpendicular distance of the step's relative path from the target's centre**, over
+  the sum of true radii (`find_collisions`), never the closest approach within the step:
+  a slow pair crosses into contact only at the end of a step, where that distance is the
+  contact distance itself, so every slow head-on approach read b ~ 1 and two Earths
+  falling together from rest grazed instead of merging (`tests/test_contact_approach.py`).
+  For a fast pass whose closest approach falls inside the step the two are equal. Fragment speeds and the largest-remnant mass
   (Leinhardt & Stewart) are bounded by the energy the impact actually delivered above the
   threshold, not handed out at a flat multiple of escape velocity.
 - **Destruction does not require contact** (`destruction.py`). A body can be torn apart by
