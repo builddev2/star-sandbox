@@ -434,16 +434,16 @@ class LaunchTool(TargetLock, Tool):
         mass, radius = preset_body(preset)
         pos, vel = self._tentative(state)
 
-        kind = preset.kind
-        if kind == KIND_PLANET and mass >= units.STAR_MASS_THRESHOLD:
-            kind = KIND_STAR
+        # The preset's kind is a request: World.add's kinds.assign makes the
+        # 0.3 M_sun preset a star and starts it, and the hole, at its pinned
+        # temperature rather than the microwave background.
         body = world.add(preset.label, materials.get(preset.material_key),
                          mass, radius, np.array(pos, dtype=float), vel,
-                         kind=kind,
+                         kind=preset.kind,
                          seed=(int(world.time * 1000) + world.n * 7919) % (1 << 30))
         if body is None:
             return
-        if kind == KIND_BLACK_HOLE:
+        if body.kind == KIND_BLACK_HOLE:
             body.spin = DEFAULT_BLACK_HOLE_SPIN
             body.disk = DEFAULT_BLACK_HOLE_DISK
         state.select(body.id)

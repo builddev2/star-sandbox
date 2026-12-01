@@ -7,7 +7,9 @@ path that can produce an inconsistent mass/radius/density triple, whatever the
 child does to Jupiter.
 
 Kind follows mass: cross ``units.STAR_MASS_THRESHOLD`` and the body ignites;
-drop back below and it goes out.
+drop back below and it goes out.  Every setter that moves mass or radius ends
+in ``kinds.assign``, the one owner of kind, pinned temperature and
+``contact_radius``.
 
 Any field may be **locked**, per body: a locked field's setter returns without
 writing anything.  The check is here rather than in the panel because the panel
@@ -17,9 +19,8 @@ about stars.
 Imports numpy and nothing from pygame -- ``tests/test_layering.py`` asserts it.
 """
 
-from . import materials, units
-from .body import (DEFAULT_BLACK_HOLE_DISK, DEFAULT_BLACK_HOLE_SPIN,
-                   KIND_BLACK_HOLE, KIND_CRAFT, KIND_PLANET, KIND_STAR)
+from . import kinds, materials, units
+from .body import KIND_BLACK_HOLE, KIND_CRAFT, KIND_STAR
 
 #: A body may not be lighter than a small asteroid, nor heavier than the point
 #: where a star stops being possible -- past units.COLLAPSE_MASS_THRESHOLD the
@@ -135,49 +136,24 @@ def ignition_ratio(world, index):
 
 # --- writing ----------------------------------------------------------------------
 
-def _refresh_kind(world, index):
-    """Kind follows mass -- except that collapse is one-way, and so is a craft."""
-    body = world.bodies[index]
-    if body.kind in (KIND_BLACK_HOLE, KIND_CRAFT):
-        # Nothing un-collapses, and no amount of mass turns a shuttle into a
-        # star.  A craft is what it is.
-        return
-    mass = float(world.mass[index])
-    if mass >= units.COLLAPSE_MASS_THRESHOLD:
-        collapse(world, index)
-    elif mass >= units.STAR_MASS_THRESHOLD:
-        body.kind = KIND_STAR
-        # Pinned immediately, not on the next thermal step, so the readout can
-        # never show a star at a planet's temperature.
-        world.temperature[index] = units.star_temperature(mass)
-    elif body.kind == KIND_STAR:
-        body.kind = KIND_PLANET
-
-
 def set_mass(world, index, mass):
-    """Set mass so the radius follows.
+    """Set mass so the radius follows, and the kind with it.
 
     For an ordinary body density is held constant and the radius derived from
     it; for a black hole there is no density to hold -- the radius *is* the
-    Schwarzschild radius, and it is set by ``_refresh_kind`` reaching
-    ``collapse`` or by the branch below.
+    Schwarzschild radius, which ``kinds.assign`` sets.  ``assign`` also
+    ignites, extinguishes or collapses the body as the mass band demands,
+    pins a star's or hole's temperature, and resets ``contact_radius``.
     """
     body = world.bodies[index]
     if is_locked(body, "mass"):
         return
     mass = float(min(max(float(mass), MIN_MASS), MAX_MASS))
-
-    if body.kind == KIND_BLACK_HOLE:
-        world.mass[index] = mass
-        world.radius[index] = units.schwarzschild_radius(mass)
-        world.contact_radius[index] = world.radius[index]
-        world.temperature[index] = units.hawking_temperature_k(mass)
-        return
-
-    density = body_density(world, index)
+    if body.kind != KIND_BLACK_HOLE:
+        world.radius[index] = units.radius_from_mass_density(
+            mass, body_density(world, index))
     world.mass[index] = mass
-    world.radius[index] = units.radius_from_mass_density(mass, density)
-    _refresh_kind(world, index)
+    kinds.assign(world, index)
 
 
 def set_temperature(world, index, kelvin):
@@ -226,19 +202,12 @@ def collapse(world, index):
     thing the child can do here, and rounding the mass up to 3 suns invents
     matter out of nothing.
     """
-    body = world.bodies[index]
-    if body.kind == KIND_BLACK_HOLE:
+    if world.bodies[index].kind == KIND_BLACK_HOLE:
         return
-    body.kind = KIND_BLACK_HOLE
-    body.material = materials.SINGULARITY
-    body.rings = False
-    body.spin = DEFAULT_BLACK_HOLE_SPIN
-    body.disk = DEFAULT_BLACK_HOLE_DISK
-    # The trail was drawn in the old material's colour and at the old size.
-    body.trail.clear()
-    world.radius[index] = units.schwarzschild_radius(float(world.mass[index]))
-    world.contact_radius[index] = world.radius[index]
-    world.temperature[index] = units.hawking_temperature_k(float(world.mass[index]))
+    # assign does the collapse: SINGULARITY, no rings, the default spin and
+    # disk, a cleared trail, the horizon radius and the Hawking temperature.
+    # A craft is one-way and refuses.
+    kinds.assign(world, index, KIND_BLACK_HOLE)
 
 
 def set_density(world, index, density):
@@ -259,6 +228,7 @@ def set_density(world, index, density):
         # set_material.
         body.look = None
     body.material = new_material
+    kinds.assign(world, index)
 
 
 def set_material(world, index, material):
@@ -272,6 +242,7 @@ def set_material(world, index, material):
     body.material = material
     world.radius[index] = units.radius_from_mass_density(
         float(world.mass[index]), material.density)
+    kinds.assign(world, index)
 
 
 def cycle_material(world, index, step=1):

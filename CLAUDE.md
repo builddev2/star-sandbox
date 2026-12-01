@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-python selftest.py                      # whole suite (1363 tests, ~3:40) -- give Bash timeout: 300000
+python selftest.py                      # whole suite (1421 tests, ~3:50) -- give Bash timeout: 300000
 python -m pytest tests/test_orbits.py    # one file
 python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one test
 python -m src.app.main                  # run the app
@@ -17,6 +17,8 @@ python -c "from src.app.main import probe; probe()"   # report what SDL actually
 The full suite outruns the Bash tool's 120 s default; `.claude/settings.json` raises the
 default to 300 s, and any subagent brief that ends in "run the suite" should still say so.
 Use single test files for the inner loop (`tests/test_maneuver.py` runs in under a second).
+Property tests use **Hypothesis** (in `requirements.txt`); every one is deterministic
+(`derandomize=True`) and kept to a few seconds per file.
 
 The venv at `.venv/` is created by `run.command`; use `./.venv/bin/python` if the system
 Python lacks pygame/numpy. The dependency is **pygame-ce** (`import pygame` is unchanged);
@@ -36,7 +38,7 @@ Three layers, enforced by `tests/test_layering.py`:
 
 | | |
 |---|---|
-| `src/*.py` | physics. Pure numpy. **Must never import pygame** (a subprocess test asserts this). `collisions.py` and `destruction.py` (tidal/thermal destruction) emit the plain-data `ImpactEvent`; `thermal.py` (temperatures), `maneuver.py` (flight plans, Hohmann, gravity assist), `explain.py` (what an edit did, as plain data), `save.py` (world <-> plain data), `measure.py` (ruler and Kepler orbit timer). |
+| `src/*.py` | physics. Pure numpy. **Must never import pygame** (a subprocess test asserts this). `invariants.check_world` asserts what must hold between any two operations; `kinds.py` holds the kind-follows-mass rule and `kinds.assign`, the one writer of kind. `collisions.py` and `destruction.py` (tidal/thermal destruction) emit the plain-data `ImpactEvent`; `thermal.py` (temperatures), `maneuver.py` (flight plans, Hohmann, gravity assist), `explain.py` (what an edit did, as plain data), `save.py` (world <-> plain data), `measure.py` (ruler and Kepler orbit timer). |
 | `src/render/` | camera, sprites, HUD, font, starfield, widgets, `shade.py` (sphere/star shading), `effects.py` (`ImpactEvent` -> particles). Everything that touches pixels. |
 | `src/app/` | display context, frame loop, input routing, the interface, one class per tool, `saves.py` (the three slot files). |
 
@@ -59,14 +61,15 @@ Physics and state
 - **Units are AU, solar masses, days.** `src/units.py` is the only place `G` or a conversion factor is defined.
 - **Never hold an array index across a frame.** `World.remove` swap-removes; store `body.id`, resolve with `World.index_of(id)` (`None` when gone).
 - **Every mutation of mass, radius or membership is followed by `Simulation.refresh()`**, or cached accelerations go stale.
-- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass across `units.STAR_MASS_THRESHOLD`.
-- **`World.contact_radius` is not `World.radius`.** Only `find_collisions`' did-they-touch test uses `contact_radius` (refreshed each frame from what is drawn); every outcome uses true `radius`. Any radius mutation resets `contact_radius` to match.
-- **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`edits._refresh_kind` returns early for a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
+- **Mass and density are set; radius is derived** (`src/edits.py`). Kind follows mass (`kinds.kind_for_mass`: star from `units.STAR_MASS_THRESHOLD`, hole from `COLLAPSE_MASS_THRESHOLD`) on every path, collision and tidal fragments included: a fragment of stellar mass is a star.
+- **`kinds.assign` is the only writer of `Body.kind`** after construction, and sets kind, pinned temperature and `contact_radius` together. `World.add` calls it (so `kind=` is a request the mass band can overrule), and so does every path that changes mass or radius: edit setters, `collapse`, merge, graze, the accretion survivor, ablation. Never write `body.kind` directly.
+- **`World.contact_radius` is not `World.radius`.** Only `find_collisions`' did-they-touch test uses `contact_radius` (refreshed each frame from what is drawn); every outcome uses true `radius`. Any radius mutation resets `contact_radius` to match (`kinds.assign` does it).
+- **A black hole's radius is `units.schwarzschild_radius`.** Collapse is one-way (`kinds.kind_for_mass` never moves a hole); `units.COLLAPSE_MASS_THRESHOLD` (150 M☉) tops the mass scrub.
 - **A black hole is drawn, picked and contact-refreshed through `render/scale.visual_radii`**; physics never reads it.
 - **A black hole always takes the `i` slot in `find_collisions`** and always accretes: no graze, fragments or ejecta.
-- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m).
+- **Collision/disruption thresholds use `units.disruption_threshold`**, never binding energy alone (material-strength branch dominates below ~100 m). Its gravity branch is the Benz & Asphaug fit floored at `QD_BINDING_FACTOR` (1.9) binding energies, because the fit is only valid to ~100 km; a pair touching from rest never disrupts.
 - **A maneuver node fires per substep, never per frame** (`sim.py`). `Simulation._next_burn_time` caches the soonest `due_time`; `refresh()` recomputes it, so every plan edit calls through there.
-- **A craft is a one-way kind** and offers **no Edit rows** (`edits.edit_fields` returns `()`); fuel and flight plan live in the Fly panel.
+- **A craft is a one-way kind** (`kinds.ONE_WAY`; `collapse` refuses one) and offers **no Edit rows** (`edits.edit_fields` returns `()`); fuel and flight plan live in the Fly panel.
 - **A craft launches heliocentric, never into a parking orbit** (`tools.FlyTool._launch`); a 90-minute orbit would drive the global block level to its ceiling.
 - **A Hohmann transfer is planned from semi-major axes** (`tools._mean_radius`), then refined by `maneuver.refine_window`. It reaches the target's orbit, not a rendezvous.
 - `World.MAX_BODIES` is 200 and must not be raised (O(n²) force kernel budget).
@@ -74,7 +77,7 @@ Physics and state
 
 Temperature
 - **Temperature is state** (`World.temperature`). Every path that creates a body (`World.add`, every collision outcome, every tidal fragment) must set one.
-- **`thermal.pinned_temperature` decides who is free.** Stars and holes are pinned and not editable; `edits.set_temperature` refuses them; `_refresh_kind` and `collapse` write the pinned value at the kind change.
+- **`thermal.pinned_temperature` decides who is free.** Stars and holes are pinned and not editable; `edits.set_temperature` refuses them; `kinds.assign` writes the pinned value at creation and at every kind or mass change.
 - **`thermal.advance` runs once a frame, never per substep** (O(n²)).
 - **A locked field is refused in `edits.py`, not the panel.** Each setter checks only its **own** field in `Body.locked_fields`. Locks don't stop `collapse`, merges, ablation or pinned writes. `thermal.advance` skips a `"temp"`-locked body, checked after the pinned branch. Locks aren't inherited; Restart (`F5`) drops them all.
 
@@ -94,7 +97,7 @@ Explain layer
 - **One report per burst**: the baseline is taken on the first edit, and the report follows `SETTLE_MS` of wall-clock quiet.
 
 Saves and measurement
-- **`save.from_data` validates before it mutates.** Kind and temperature load as saved (never re-derived or settled); `sim.refresh()` follows; `World.rekey` restores ids.
+- **`save.from_data` validates before it mutates**, values as well as structure: finite numbers of number type, positive mass and radius, known kind/material/lock names, real booleans, kind consistent with the mass band; anything else is `SaveFormatError`. Kind and a free body's temperature load as saved (never re-derived or settled); a star's or hole's temperature is re-derived from mass (by `World.add`'s `kinds.assign`). `sim.refresh()` follows; `World.rekey` restores ids. A loaded world passes `invariants.check_world` (`tests/test_save_fuzz.py`).
 - **The camera is saved as `au_across`, never `log_zoom`.**
 - **A save file is written whole or not at all** (`.tmp` then `os.replace`). An unreadable slot disables Load/Rename; Save stays enabled.
 - **The orbit timer measures angle swept, once a frame, and restarts when a frame outruns a quarter turn at periapsis**: limit `MAX_SAMPLE_FRACTION * period * (1-e)**1.5 / sqrt(1+e)`. The lap end is interpolated; Kepler reads the lap's frozen mean `a`. The timer lives on `AppState`; Restart/Load drop it; it is not saved.

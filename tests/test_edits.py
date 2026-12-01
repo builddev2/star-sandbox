@@ -328,7 +328,7 @@ def test_a_locked_mass_refuses_to_change(sim):
 
 
 def test_a_locked_mass_cannot_be_ignited(sim):
-    """The guard is at the top of the setter, so ``_refresh_kind`` is never
+    """The guard is at the top of the setter, so ``kinds.assign`` is never
     reached and the body does not quietly change kind on the way out."""
     i = _index(sim, "Jupiter")
     body = sim.world.bodies[i]
@@ -447,7 +447,7 @@ def test_collapse_is_not_stopped_by_a_locked_mass(sim):
 
 
 def test_a_star_still_takes_its_pinned_temperature_with_temp_locked(sim):
-    """The pin is not an edit: ``_refresh_kind`` writes the array directly, so a
+    """The pin is not an edit: ``kinds.assign`` writes the array directly, so a
     body that ignites reads as a star at once, whatever its lock says."""
     i = _index(sim, "Earth")
     body = sim.world.bodies[i]

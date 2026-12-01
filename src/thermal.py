@@ -43,19 +43,24 @@ from . import units
 from .body import KIND_BLACK_HOLE, KIND_STAR
 
 
+def pinned_temperature_of(kind, mass):
+    """The temperature a body of this kind and mass is held at, or None if
+    it relaxes.  For callers that have no world row yet (the loader)."""
+    if kind == KIND_STAR:
+        return units.star_temperature(float(mass))
+    if kind == KIND_BLACK_HOLE:
+        return units.hawking_temperature_k(float(mass))
+    return None
+
+
 def pinned_temperature(world, i):
     """The temperature this body's own physics fixes, or None if it relaxes.
 
     One function, so nothing can disagree about which bodies are held and which
     are free: ``advance`` writes these back every step, ``settle`` seeds from
-    them, and ``edits`` refuses to scrub them.
+    them, ``edits`` refuses to scrub them, and ``save`` loads them re-derived.
     """
-    kind = world.bodies[i].kind
-    if kind == KIND_STAR:
-        return units.star_temperature(float(world.mass[i]))
-    if kind == KIND_BLACK_HOLE:
-        return units.hawking_temperature_k(float(world.mass[i]))
-    return None
+    return pinned_temperature_of(world.bodies[i].kind, world.mass[i])
 
 
 def radiator_temperatures(world):

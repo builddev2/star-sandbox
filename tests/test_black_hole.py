@@ -510,7 +510,7 @@ def _star_pair(m1, m2):
 
 def test_merging_past_the_collapse_threshold_makes_a_black_hole_not_a_star():
     """merge(100 + 80 Msun) must collapse, not ignite a 180 Msun star --
-    nature has no such thing, and edits._refresh_kind already enforces this
+    nature has no such thing, and kinds.assign already enforces this
     on the mass-scrub path.  Fails red against current collisions.py, which
     only checks STAR_MASS_THRESHOLD and produces kind == KIND_STAR."""
     from src import collisions

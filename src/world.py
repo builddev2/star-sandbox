@@ -15,7 +15,7 @@ This module imports numpy and nothing from pygame; selftest asserts that.
 
 import numpy as np
 
-from . import units
+from . import kinds, units
 from .body import Body, KIND_PLANET
 
 #: Beyond this the O(n^2) kernel cannot keep 60fps with enough substeps to stay accurate.
@@ -56,7 +56,8 @@ class World:
         ``temperature`` defaults to the microwave background, which is where a
         body with nothing shining on it actually sits.  Callers that know
         better -- fragments inheriting their parent's heat, a scenario built in
-        thermal balance -- pass it.
+        thermal balance -- pass it.  A star's or a hole's is ignored: it is
+        pinned by ``kinds.assign``, which also has the last word on ``kind``.
         """
         if self.n >= self.capacity:
             return None
@@ -76,6 +77,10 @@ class World:
         self._next_id += 1
         self.bodies.append(body)
         self._by_id[body.id] = i
+        # The one owner of kind: ``kind`` is a request the mass band can
+        # overrule (a 0.3 M_sun "fragment" is a star), and a star or a hole
+        # starts at its pinned temperature whatever ``temperature`` says.
+        kinds.assign(self, i)
         return body
 
     def remove(self, index):

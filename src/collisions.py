@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import edits, thermal, units
+from . import kinds, thermal, units
 from .body import KIND_BLACK_HOLE, KIND_DEBRIS, KIND_PLANET, KIND_STAR
 
 
@@ -250,32 +250,24 @@ def merge(world, c):
     world.vel[i] = momentum / total
     world.mass[i] = total
 
-    if survivor.kind == KIND_BLACK_HOLE:
-        # Radius follows the horizon, not a mass-weighted density.  The mass
-        # ceiling does not apply here: eating is how every hole above the
-        # stellar range was actually made.
-        world.radius[i] = units.schwarzschild_radius(total)
-    else:
-        world.radius[i] = units.radius_from_mass_density(total, density)
-        if total >= units.COLLAPSE_MASS_THRESHOLD:
-            # Past the pair-instability window a core collapses directly, with
-            # no supernova -- the same rule edits._refresh_kind applies to the
-            # mass scrub. Without it a merge is the one way to build a star
-            # heavier than nature allows.
-            edits.collapse(world, i)
-        elif total >= units.STAR_MASS_THRESHOLD:
-            survivor.kind = KIND_STAR
-        elif survivor.kind == KIND_DEBRIS and total >= units.EARTH_MASS * 0.01:
-            survivor.kind = KIND_PLANET
-
-    # Reset rather than leave stale: contact_radius must never sit below the
-    # true radius it is stretched from, and the render layer only refreshes
-    # it once a frame.
-    world.contact_radius[i] = world.radius[i]
+    # A hole's radius is its horizon, which kinds.assign below sets: the
+    # mass ceiling does not apply to one, since eating is how every hole
+    # above the stellar range was actually made.
+    world.radius[i] = units.radius_from_mass_density(total, density)
 
     # Heat is conserved the way momentum is: the pair's own warmth mixes by
-    # mass, and the impact adds its own on top.
+    # mass, and the impact adds its own on top.  For a star or a hole this
+    # is overwritten by its pinned value just below.
     world.temperature[i] = min(mixed + heat, units.MAX_TEMPERATURE_K)
+
+    # Kind follows the new mass: ignition, or -- past the pair-instability
+    # window -- direct collapse with no supernova, the same rule the mass
+    # scrub obeys; without it a merge is the one way to build a star heavier
+    # than nature allows.  Debris that grows big enough is a planet.  assign
+    # also pins a star's or hole's temperature (an ignited star used to keep
+    # the 300 K of the planets that made it) and resets contact_radius.
+    grown = survivor.kind == KIND_DEBRIS and total >= units.EARTH_MASS * 0.01
+    kinds.assign(world, i, KIND_PLANET if grown else None)
 
     world.remove(j)
     # remove() swap-removes, so i may no longer be the survivor's row.
@@ -387,8 +379,7 @@ class CollisionResolver:
         world.mass[i], world.mass[j] = new_mi, new_mj
         world.radius[i] = units.radius_from_mass_density(new_mi, di)
         world.radius[j] = units.radius_from_mass_density(new_mj, dj)
-        world.contact_radius[i] = world.radius[i]
-        world.contact_radius[j] = world.radius[j]
+        # contact_radius is reset by kinds.assign at the end.
 
         # Solved directly rather than corrected after the fact: this is the
         # unique (vel_i, vel_j) pair whose difference is new_dv and whose
@@ -414,6 +405,10 @@ class CollisionResolver:
             heat = thermal.impact_heating(world.bodies[k].material, q_r)
             world.temperature[k] = min(float(world.temperature[k]) + heat,
                                        units.MAX_TEMPERATURE_K)
+            # Mass moved between the pair: a planet tipped past the line
+            # ignites, a star keeps its pinned temperature, and a hole's
+            # radius stays its horizon.
+            kinds.assign(world, k)
 
         return i, j
 
@@ -475,8 +470,9 @@ class CollisionResolver:
         remaining = total - ejecta_total
         world.mass[idx] = remaining
         world.radius[idx] = units.radius_from_mass_density(remaining, density)
-        world.contact_radius[idx] = world.radius[idx]
         world.vel[idx] = (total * survivor_vel - ejecta_momentum) / remaining
+        # What was lost may take a star back out of the band.
+        kinds.assign(world, idx)
 
         material = world.bodies[idx].material
         event_id = self._next_event_id
@@ -488,6 +484,8 @@ class CollisionResolver:
                 "Ejecta", material, mass,
                 units.radius_from_mass_density(mass, density),
                 positions[k], velocities[k],
+                # A request: World.add's kinds.assign makes a fragment of
+                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=float(world.temperature[idx]),
             )
@@ -545,6 +543,8 @@ class CollisionResolver:
                 "Debris", material, frag_mass,
                 units.radius_from_mass_density(frag_mass, density),
                 positions[m], velocities[m],
+                # A request: World.add's kinds.assign makes a fragment of
+                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=parent_temperature,
             )
@@ -646,6 +646,8 @@ class CollisionResolver:
                 "Fragment", material, mass,
                 units.radius_from_mass_density(mass, density),
                 positions[k], velocities[k],
+                # A request: World.add's kinds.assign makes a fragment of
+                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=fragment_temperature,
             )

@@ -21,19 +21,45 @@ or fast time scales.
   accelerations are not stale.
 - **Mass and density are set; radius is always derived** (`src/edits.py`). There is no
   code path allowed to produce an inconsistent mass/radius/density triple. Kind follows
-  mass: crossing `units.STAR_MASS_THRESHOLD` ignites a body, dropping below extinguishes it.
+  mass (`kinds.kind_for_mass`): crossing `units.STAR_MASS_THRESHOLD` ignites a body,
+  dropping below extinguishes it, and `units.COLLAPSE_MASS_THRESHOLD` collapses it. This
+  holds on **every** path, not only the edit scrub: every collision fragment, ejecta
+  piece and tidal fragment runs the same rule, so a 0.3 M☉ piece of a shattered star is
+  a star with a star's temperature, never "debris" (they used to be debris at 100,000 K,
+  and kept that label for ever).
+- **Kind has one owner: `kinds.assign(world, i, kind=None)`.** It writes kind,
+  temperature and `contact_radius` together: the mass band has the last word over the
+  requested kind, a hole or a craft stays one (one-way), becoming a hole is a collapse
+  (`SINGULARITY`, no rings, default spin and disk, trail cleared, horizon radius), a
+  star or hole gets its pinned temperature at once, and `contact_radius` is reset to
+  `radius`. `World.add` calls it for every new body, so `kind=` is a *request* (a
+  0.3 M☉ "fragment" is added as a star; a thrown star or hole starts at its own
+  temperature, not 2.7 K), and every path that changes mass or radius ends in it:
+  `edits.set_mass`/`set_density`/`set_material`, `edits.collapse`, `collisions.merge`
+  (which may ask for `KIND_PLANET` when debris grows), both bodies of a graze, the
+  accretion survivor after its ejecta, and ablation. Nothing else writes `Body.kind`
+  after construction. There used to be five writers that disagreed: a merge that
+  ignited a star left it at the impact's temperature (44,227 K for a 0.09 M☉ merger
+  whose star should read 1731.6 K), a merge into a hole left it at a mixed
+  temperature, a thrown star started at 2.7 K, ejecta could leave a 0.076 M☉ "star",
+  and `set_mass`, `set_density` and `set_material` left `contact_radius` below
+  `radius`. `tests/test_world_ops.py` runs a seeded Hypothesis state machine of random
+  operations (add, every edit setter, collapse, Throw through its real events,
+  collisions through the real resolver, tides and ablation, thermal passes,
+  simulated time, delete, save -> load) with `invariants.check_world` after each.
 - **`World.contact_radius` is not `World.radius`.** Every collision *outcome* the physics
   computes (energy, impact parameter, disruption threshold, fragment count, ...) uses the
   true `radius`. Only the yes/no question "did these two touch" in `find_collisions` uses
   `contact_radius`, which the app layer refreshes once a frame from what the camera actually
   draws (`render/scale.contact_radii_au`, `World.clamp_contact_radii`) — otherwise a shot
   aimed at what is on screen misses whatever the drawn-radius floor inflated. A mutation of
-  `radius` (merge, graze, accretion, ablation) must reset `contact_radius` to match, so it is
-  never left below true size in the substeps before the next frame's refresh.
+  `radius` (an edit, merge, graze, accretion, ablation) must reset `contact_radius` to
+  match, so it is never left below true size in the substeps before the next frame's
+  refresh; `kinds.assign`, which every such path ends in, does the reset.
 - **A black hole's radius is its Schwarzschild radius**, `2GM/c^2`, not a density
-  derivation — `units.schwarzschild_radius`. Collapse is one-way: `edits._refresh_kind`
-  returns early for a black hole, so a hole that loses mass is a smaller hole, never a
-  star again. Kind still follows mass for everything else, and `units.COLLAPSE_MASS_THRESHOLD`
+  derivation — `units.schwarzschild_radius`, set by `kinds.assign`. Collapse is one-way:
+  `kinds.kind_for_mass` never moves a hole, so a hole that loses mass is a smaller hole,
+  never a star again. Kind still follows mass for everything else, and `units.COLLAPSE_MASS_THRESHOLD`
   (150 solar masses) is both the top of the mass scrub and where nature stops making stars.
 - **A black hole is drawn and aimed at through `render/scale.visual_radii`, never
   through its true radius.** The horizon is seven orders of magnitude below anything
@@ -49,6 +75,18 @@ or fast time scales.
   binding energy alone.** Binding energy alone puts the shatter point at roughly escape
   velocity, which is far too easy to reach; the real threshold has a material-strength branch
   (scaled by `Material.toughness`) that dominates for anything smaller than ~100 m.
+  **The gravity branch is the larger of the Benz & Asphaug fit and
+  `QD_BINDING_FACTOR` (1.9, Leinhardt & Stewart 2012's c*) times the specific binding
+  energy (4/5)πGρR².** The fit was made for targets of 1 cm to 100 km and its R^1.36
+  term grows more slowly than self-gravity's R², so extrapolated it crosses below
+  1.9 binding energies near 2×10⁴ km (about Neptune) and keeps falling: at the Sun it
+  was a fifth of the binding energy, and two Suns released from rest at contact --
+  which arrive at only their mutual escape speed -- shattered. Below that size the fit
+  is untouched. `tests/test_kind_invariant.py` checks the property from 1e-12 to
+  100 M☉: a touching pair at rest, struck head-on, never disrupts. (Measured while
+  fixing this, and not changed: a pair *started* in contact can still pass through
+  each other inside one coarse substep, because `k` climbs one notch per call, and
+  arrive far above escape speed; that is the adaptive timestep's business.)
 - **Every action has a button, and every button carries its hotkey.** A control never
   reimplements a key: it names an action that is the same `AppState` or tool method the
   key already called. `tests/test_ui.py` reads the shortcut list out of `hud.KEY_HELP` and
@@ -67,8 +105,8 @@ or fast time scales.
   actually due; a per-substep Python loop over 200 bodies would eat the wall-clock budget
   many times over. **`refresh()` recomputes it**, which is why every path that edits a
   plan calls through there.
-- **A craft is a one-way kind, like a black hole** (`edits._refresh_kind`). No amount of
-  mass scrubbing ignites a spacecraft. It also offers **no Edit rows at all**
+- **A craft is a one-way kind, like a black hole** (`kinds.ONE_WAY`). No amount of
+  mass scrubbing ignites a spacecraft, and `edits.collapse` refuses one. It also offers **no Edit rows at all**
   (`edits.edit_fields` returns `()`): `SPACECRAFT` is 2.7 g/cm3 but a 37 m hull at any
   real craft mass derives 0.003..0.2, so the density readout would be nonsense, `set_mass`
   would hold that derived density and silently inflate the hull, and `set_density` would
@@ -101,8 +139,8 @@ or fast time scales.
   `units.star_temperature(mass)` and a black hole's is its Hawking temperature;
   neither relaxes, neither is editable, and `edits.set_temperature` refuses both
   even though the panel already omits the row — the panel is not the only caller.
-  `edits._refresh_kind` and `edits.collapse` write the pinned value the moment a
-  body changes kind, so the array is never a frame behind what the body is.
+  `kinds.assign` writes the pinned value the moment a body is created or changes
+  kind or mass, so the array is never a frame behind what the body is.
 - **A locked field is refused in `edits.py`, not in the panel.** `Body.locked_fields`
   is a frozenset of the same names `edits.edit_fields` returns, and every setter
   (`set_mass`, `set_density`, `set_temperature`, `set_spin`, `set_disk`,
@@ -111,7 +149,7 @@ or fast time scales.
   arrow keys and the horizontal drag never pass through a button. A lock guards only
   its own field -- locking density does not stop a material swap from moving density
   -- and it reaches no further than the edit path: `collapse`, a merge, ablation and
-  the pinned temperature `_refresh_kind` writes all still touch a locked field, because
+  the pinned temperature `kinds.assign` writes all still touch a locked field, because
   none of them is an edit. **`thermal.advance` is the one exception** -- a locked
   temperature would otherwise relax straight back to equilibrium on the very next
   frame, so `advance` skips a body with `"temp"` locked, checked after the pinned-kind
@@ -183,11 +221,23 @@ or fast time scales.
   trails on every `T`. Cmd+Q and Cmd+F are the two exceptions.
 - **`save.from_data` validates before it mutates.** Every record is parsed and
   checked first and the world is cleared only once all of them are good, so a
-  refused file leaves the running world exactly as it was. Kind is loaded as
-  saved, never re-derived from mass (a hole and a craft are one-way); temperature
-  is loaded as saved and **not** settled (it is state, and a planet he heated on
-  purpose must still be hot). `sim.refresh()` follows, as after any membership
-  change. `World.rekey` is how the loader restores ids and the id counter.
+  refused file leaves the running world exactly as it was. **It validates values,
+  not just structure**: `float("nan")` and `bool("false")` both succeed, and one
+  NaN mass made all 20 positions non-finite within a simulated day. So every
+  number must be a finite JSON number (never a bool or a string), mass and radius
+  positive, a free body's temperature inside `MIN_TEMPERATURE_K..MAX_TEMPERATURE_K`,
+  spin and disk in range, fuel non-negative; kind, material and every lock name
+  must be ones the build knows (an unknown material is refused, no longer loaded
+  as rock); flags must be real booleans; and the saved kind must agree with the
+  mass band (`kinds.kind_for_mass`) -- an Earth-mass "star" is refused. Kind is
+  loaded as saved, never re-derived from mass (a hole and a craft are one-way);
+  a free body's temperature is loaded as saved and **not** settled (it is state,
+  and a planet he heated on purpose must still be hot). A star's or a hole's is
+  not state but a function of mass, so it is re-derived (`World.add`'s
+  `kinds.assign`; the validator uses `thermal.pinned_temperature_of` to tell which). `sim.refresh()` follows, as after any
+  membership change. `World.rekey` is how the loader restores ids and the id
+  counter. `tests/test_save_fuzz.py` fuzzes mutated real saves: each one is
+  refused or loads a world that passes `invariants.check_world`.
 - **The camera is saved as `au_across`, never `log_zoom`.** `log_zoom` is pixels
   per AU, so the same save would show a different stretch of sky in a different
   window.
@@ -209,6 +259,17 @@ or fast time scales.
   own frozen mean `a`, never the live osculating one, which wanders across a perturbed
   lap. The timer lives on `AppState`, not the tool, so it survives a tool switch; Restart
   and Load drop it, and it is not saved.
+- **`invariants.check_world(world)` is the executable form of what must hold
+  between any two operations**: `n <= capacity` and one Body per row; ids unique,
+  `index_of` in step with `bodies`, the id counter past every id; every state array
+  finite; mass and radius positive; `contact_radius >= radius`; kind known and
+  consistent with the mass band (holes and craft excepted); a star's or hole's
+  temperature equal to `thermal.pinned_temperature`. It lives in the physics layer
+  so tests and code can both call it, mutates nothing, and raises
+  `InvariantError` (an `AssertionError`) from a separate line per check so a
+  property-based test reports two different violations as two bugs. Run after every
+  operation by `tests/test_world_ops.py` and on every fuzzed load by
+  `tests/test_save_fuzz.py`.
 
 ## Design decisions worth knowing before changing them
 

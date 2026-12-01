@@ -490,7 +490,7 @@ def test_a_stale_control_is_ignored_rather_than_raising(state):
     row is gone" and doing nothing is right: the panel is rebuilt from the new
     kind before the next press anyway."""
     stale = _stale_planet_controls(state)
-    # Read *after* igniting: _refresh_kind pins a star's temperature the moment
+    # Read *after* igniting: kinds.assign pins a star's temperature the moment
     # it lights up, so the pre-ignition value is not what a no-op must preserve.
     temperature = float(state.sim.world.temperature[state.selected_index])
     for control in stale.values():

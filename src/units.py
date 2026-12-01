@@ -85,18 +85,40 @@ QD_STRENGTH_EXP = -0.38
 QD_GRAVITY_SI = 1.574e-2
 QD_GRAVITY_EXP = 1.36
 
+#: Leinhardt & Stewart (2012) gravity regime: catastrophic disruption needs
+#: ``c*`` times the body's own specific binding energy, (4/5) pi G rho R**2
+#: (== 3GM/5R for a uniform sphere), with c* = 1.9 for gravity-dominated
+#: bodies.  The Benz & Asphaug fit above was fitted to targets of 1 cm to
+#: 100 km; its R**1.36 gravity term rises more slowly than self-gravity's
+#: R**2, so extrapolated past ~2e4 km it falls below what holding a body
+#: together actually costs -- and a pair of stars falling together from
+#: rest, which arrives at only the mutual escape speed, used to "disrupt".
+#: The gravity branch is therefore the larger of the two: the fit where it
+#: was measured, and never less than this floor beyond it.
+QD_BINDING_FACTOR = 1.9
+
+
+def binding_specific_energy(radius, density):
+    """Gravitational binding energy per unit mass of a uniform sphere,
+    (4/5) pi G rho R**2, in simulation units."""
+    return 0.8 * math.pi * G * density * radius * radius
+
 
 def disruption_threshold(radius, density, toughness=1.0):
     """Specific energy needed to disperse half of a body, in simulation units.
 
     ``radius`` and ``density`` are in simulation units; ``toughness`` scales
     the strength branch only, because how hard a material is to crack is
-    chemistry, while its self-gravity is not.
+    chemistry, while its self-gravity is not.  The gravity branch is the
+    Benz & Asphaug fit, floored at ``QD_BINDING_FACTOR`` binding energies
+    so it stays valid above the sizes the fit was made for.
     """
     r_m = max(radius * AU_M, 1.0e-3)
     strength = toughness * QD_STRENGTH_SI * r_m ** QD_STRENGTH_EXP
-    gravity = QD_GRAVITY_SI * to_gcm3(density) * r_m ** QD_GRAVITY_EXP
-    return (strength + gravity) / SPECIFIC_ENERGY_SI
+    gravity_fit = QD_GRAVITY_SI * to_gcm3(density) * r_m ** QD_GRAVITY_EXP
+    gravity = max(gravity_fit / SPECIFIC_ENERGY_SI,
+                  QD_BINDING_FACTOR * binding_specific_energy(radius, density))
+    return strength / SPECIFIC_ENERGY_SI + gravity
 
 
 # --- Sphere geometry ----------------------------------------------------------------
