@@ -11,6 +11,7 @@ python -m pytest tests/test_sim.py::test_paused_simulation_does_not_move   # one
 python -m src.app.main                  # run the app
 python -c "from src.app.main import probe; probe()"   # report what SDL actually gives us
 ./run.command                           # double-clickable launcher; creates .venv on first run
+VERIFY_PY=python .claude/skills/verify/scripts/verify.sh --quick   # drive the game headless, numba + numpy paths (~90 s); --full adds pytest; see .claude/skills/verify/SKILL.md
 # saves live in saves/slot{1,2,3}.json beside run.command (gitignored)
 ```
 
