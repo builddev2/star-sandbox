@@ -1,0 +1,796 @@
+{
+ "black_hole_scenario": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "black hole": 1,
+     "planet": 2
+    },
+    "n": 3,
+    "names": [
+     "Black hole",
+     "Far one",
+     "Wanderer"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "black_hole",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   },
+   "events": 1,
+   "outcomes": [
+    "swallow"
+   ],
+   "start": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "black hole": 1,
+     "planet": 3
+    },
+    "n": 4,
+    "names": [
+     "Black hole",
+     "Doomed",
+     "Far one",
+     "Wanderer"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "black_hole",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   }
+  },
+  "ok": true
+ },
+ "cycle_scenarios": {
+  "obs": {
+   "sequence": [
+    [
+     "black_hole",
+     4,
+     [
+      "Black hole",
+      "Doomed",
+      "Far one",
+      "Wanderer"
+     ]
+    ],
+    [
+     "solar_system",
+     15,
+     [
+      "Callisto",
+      "Earth",
+      "Europa",
+      "Ganymede",
+      "Io",
+      "Jupiter",
+      "Mars",
+      "Mercury",
+      "Moon",
+      "Neptune",
+      "Saturn",
+      "Sun",
+      "Titan",
+      "Uranus",
+      "Venus"
+     ]
+    ]
+   ]
+  },
+  "ok": true
+ },
+ "delete_body": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 12,
+     "star": 1
+    },
+    "n": 13,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   }
+  },
+  "ok": true
+ },
+ "disrupt_fast": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "debris": 5,
+     "planet": 15,
+     "star": 1
+    },
+    "n": 21,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Fragment",
+     "Fragment",
+     "Fragment",
+     "Fragment",
+     "Fragment",
+     "Fragment",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 157,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Throw"
+   },
+   "frames_to_impact": 73,
+   "n": [
+    17,
+    21
+   ],
+   "outcomes": [
+    "disrupt",
+    "accrete",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze",
+    "graze"
+   ]
+  },
+  "ok": true
+ },
+ "edit_field": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 83,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Edit"
+   },
+   "mass": "<floats:3>"
+  },
+  "ok": true
+ },
+ "fly_craft": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "craft": 1,
+     "planet": 14,
+     "star": 1
+    },
+    "n": 16,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Shuttle",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 78,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Fly"
+   },
+   "craft_launched": {
+    "name": "Shuttle"
+   },
+   "craft_vel_change": "<floats:2>"
+  },
+  "ok": true
+ },
+ "measure": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 109,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Measure"
+   },
+   "pair": [
+    "Sun",
+    "Mars"
+   ],
+   "timer_running": true
+  },
+  "ok": true
+ },
+ "merge_slow": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 15,
+     "star": 1
+    },
+    "n": 16,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Gas giant",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 140,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Throw"
+   },
+   "frames_to_impact": 183,
+   "n": [
+    17,
+    16
+   ],
+   "outcomes": [
+    "accrete"
+   ]
+  },
+  "ok": true
+ },
+ "pause_unpause": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   }
+  },
+  "ok": true
+ },
+ "quit": {
+  "obs": {
+   "armed_after_esc": false,
+   "armed_after_first": true,
+   "run_returned": 0,
+   "running": false
+  },
+  "ok": true
+ },
+ "restart_f5": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Throw"
+   }
+  },
+  "ok": true
+ },
+ "save_load": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": true,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 218,
+    "time_index": 6,
+    "time_label": "3 month/s",
+    "tool": "Throw"
+   },
+   "body_attr_diffs": [],
+   "file_roundtrip_equal": true,
+   "files": [
+    "slot1.json"
+   ],
+   "mass_equal": true,
+   "n_saved_loaded": [
+    15,
+    15
+   ],
+   "paused_after_load": true,
+   "pos_equal": true,
+   "saved_view": {
+    "explain": true,
+    "follow_id": null,
+    "real_size": false,
+    "scenario": "solar_system",
+    "selected_id": 218,
+    "show_body_list": false,
+    "show_labels": false,
+    "show_trails": false,
+    "time_index": 6
+   },
+   "time_saved_loaded": "<floats:2>",
+   "vel_equal": true,
+   "view_diffs": []
+  },
+  "ok": true
+ },
+ "start_menu_new": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   },
+   "before": {
+    "dialog": "start",
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": true,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   }
+  },
+  "ok": true
+ },
+ "throw_body": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 16,
+     "star": 1
+    },
+    "n": 17,
+    "names": [
+     "Asteroid",
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Gas giant",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 62,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Throw"
+   },
+   "new_body": {
+    "kind": "planet",
+    "name": "Asteroid",
+    "pos": "<floats:2>",
+    "vel": "<floats:2>"
+   }
+  },
+  "ok": true
+ },
+ "time_speed": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 0,
+    "time_label": "1 hr/s",
+    "tool": "Look"
+   },
+   "sequence": [
+    5,
+    6,
+    7,
+    6,
+    7,
+    6,
+    5,
+    9,
+    0
+   ]
+  },
+  "ok": true
+ },
+ "tools_by_button": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": null,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Measure"
+   },
+   "sequence": [
+    [
+     "tool.look",
+     "Look"
+    ],
+    [
+     "tool.throw",
+     "Throw"
+    ],
+    [
+     "tool.edit",
+     "Edit"
+    ],
+    [
+     "tool.fly",
+     "Fly"
+    ],
+    [
+     "tool.measure",
+     "Measure"
+    ]
+   ]
+  },
+  "ok": true
+ },
+ "tools_by_hotkey": {
+  "obs": {
+   "sequence": [
+    [
+     "1",
+     "Look"
+    ],
+    [
+     "2",
+     "Throw"
+    ],
+    [
+     "3",
+     "Edit"
+    ],
+    [
+     "4",
+     "Fly"
+    ],
+    [
+     "5",
+     "Measure"
+    ]
+   ],
+   "throw_then_3": [
+    "Throw",
+    2
+   ]
+  },
+  "ok": true
+ },
+ "undo": {
+  "obs": {
+   "present": false
+  },
+  "ok": true
+ }
+}
