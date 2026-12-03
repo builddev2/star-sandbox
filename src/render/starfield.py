@@ -84,7 +84,6 @@ class Starfield:
             np.clip(rgb, 0, 255).astype(np.uint8).tobytes(), (hw, hh), "RGB").copy()
         sky.blit(pygame.transform.smoothscale(small, (w, h)), (0, 0))
 
-        # Stars: a power law of brightness, blackbody colours half-desaturated.
         xy = rng.random((self.count, 2)) * (w, h)
         u = rng.random(self.count)
         brightness = 40 + 215 * u ** 3

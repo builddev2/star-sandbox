@@ -170,8 +170,6 @@ def test_a_mutated_save_is_refused_or_loads_a_sound_world(source, edits):
     _check_session(sess)
 
 
-# --- the cases the review found, one by one ---------------------------------------
-
 def _earth(data):
     return next(r for r in data["world"]["bodies"] if r["name"] == "Earth")
 

@@ -202,16 +202,12 @@ class DisplayContext:
             self.texture = Texture(self.renderer, (self.width, self.height),
                                    streaming=True)
 
-    # --- the frame's last line ---------------------------------------------------
-
     def present(self):
         """Put the internal surface on the screen.  Replaces ``display.flip``."""
         self.texture.update(self.surface)
         self.renderer.clear()
         self.texture.draw()
         self.renderer.present()
-
-    # --- window points to internal pixels ----------------------------------------
 
     @property
     def _identity(self):
@@ -252,8 +248,6 @@ class DisplayContext:
     @property
     def font_px(self):
         return font_px(self.s)
-
-    # --- changing the window -----------------------------------------------------
 
     def size_changed(self):
         """Has the window been resized behind our back?  One cheap call a frame."""

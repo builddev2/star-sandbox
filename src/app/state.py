@@ -267,8 +267,6 @@ class AppState:
         #: it is a stopwatch, not part of the world.
         self.period_timer = None
 
-    # --- time -------------------------------------------------------------------
-
     @property
     def days_per_second(self):
         return TIME_SCALES[self.time_index]
@@ -297,8 +295,6 @@ class AppState:
         days = self.sim.world.time
         years = days / units.DAYS_PER_YEAR
         return "Year %.1f  Day %d" % (years, int(days))
-
-    # --- selection --------------------------------------------------------------
 
     @property
     def selected_index(self):
@@ -391,8 +387,6 @@ class AppState:
         self.camera.frame_body(self.sim.world, index)
         self.camera.follow_id = self.selected_id
 
-    # --- the body list ----------------------------------------------------------
-
     def scroll_body_list(self, delta):
         self.body_list_offset = max(0, self.body_list_offset + int(delta))
 
@@ -415,8 +409,6 @@ class AppState:
         self.selected_id = None
         self.sim.refresh()
 
-    # --- tools ------------------------------------------------------------------
-
     def set_tool(self, tool_cls):
         if self.tool is not None:
             self.tool.on_exit(self)
@@ -426,8 +418,6 @@ class AppState:
     @property
     def hint(self):
         return self.tool.hint if self.tool is not None else DEFAULT_HINT
-
-    # --- global commands --------------------------------------------------------
 
     def stop_selected(self):
         """Zero the selected body's velocity.  Stop the Earth; watch it fall."""
@@ -454,8 +444,6 @@ class AppState:
         """Once a frame, after the physics -- never per substep."""
         if self.period_timer is not None:
             self.period_timer.sample(self.sim.world)
-
-    # --- leaving ----------------------------------------------------------------
 
     def request_quit(self):
         """Press once to ask, twice to go.
@@ -490,8 +478,6 @@ class AppState:
         self.camera.follow_id = None
         self.body_list_offset = 0
         self.period_timer = None
-
-    # --- the start menu and the saves dialog ------------------------------------
 
     def _list_slots(self):
         return [None] * SLOTS if self.store is None else self.store.list()

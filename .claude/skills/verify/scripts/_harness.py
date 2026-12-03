@@ -22,7 +22,7 @@ print("[harness] pid %d start %.3f" % (os.getpid(), _T0), file=sys.stderr, flush
 _atexit.register(lambda: print("[harness] pid %d exit %.3f (+%.1f s)" % (
     os.getpid(), _time.time(), _time.time() - _T0), file=sys.stderr, flush=True))
 
-FRAME_MS = 16          # fixed frame time used in deterministic mode (0.016 s per frame)
+FRAME_MS = 16
 
 
 def no_numba():
@@ -139,8 +139,6 @@ def make_app(saves_dir, deterministic=True):
     return app
 
 
-# --- input as a user would produce it ------------------------------------------------
-
 def to_window(app, pos):
     """Internal pixel -> window point (inverse of ctx.to_internal)."""
     ctx = app.ctx
@@ -220,8 +218,6 @@ def click_control(app, cid, payload=None, frames=1, required=True):
     click(app, c.rect.center, frames)
     return True
 
-
-# --- stepping with observation -------------------------------------------------------
 
 class Recorder:
     """Accumulates events/impacts seen across step() calls."""

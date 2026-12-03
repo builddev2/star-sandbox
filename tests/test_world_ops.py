@@ -91,8 +91,6 @@ class WorldOps(RuleBasedStateMachine):
     def _has_room(self):
         return self.world.n < self.world.capacity - HEADROOM
 
-    # --- making bodies ---------------------------------------------------------
-
     @precondition(lambda self: self._has_room())
     @rule(target=added, mass=_log_uniform(1e-12, 0.079) | st.floats(0.02, 0.079),
           material=st.sampled_from(SUBSTANCES),
@@ -144,8 +142,6 @@ class WorldOps(RuleBasedStateMachine):
     def delete(self, k):
         self.world.remove(self._pick(k))
         self.sim.refresh()
-
-    # --- the Edit tool's setters -----------------------------------------------
 
     def _editable(self, k, field):
         """A body whose Edit panel offers ``field``, as the panel offers it."""
@@ -204,8 +200,6 @@ class WorldOps(RuleBasedStateMachine):
         """Offered on a star only, as the Edit tool offers it."""
         edits.collapse(self.world, self._pick(k, {KIND_STAR}))
         self.sim.refresh()
-
-    # --- physics ---------------------------------------------------------------
 
     @precondition(lambda self: self.world.n >= 2 and self._has_room())
     @rule(a=st.integers(0, 10 ** 6), b=st.integers(0, 10 ** 6),
@@ -322,8 +316,6 @@ WorldOps.TestCase.settings = settings(
 test_any_sequence_of_operations_leaves_a_sound_world = WorldOps.TestCase
 
 
-# --- the defects, one by one -------------------------------------------------------
-
 def _rock(world, mass, x, kind=KIND_PLANET, temperature=300.0, material="rock"):
     m = materials.get(material)
     return world.add("Body", m, mass, units.radius_from_mass_density(mass, m.density),
@@ -376,7 +368,7 @@ def test_a_merge_that_collapses_a_star_pins_the_hawking_temperature():
     _rock(world, 100.0, 0.0, kind=KIND_STAR, material="hydrogen")
     _rock(world, 60.0, 5.0, kind=KIND_STAR, material="hydrogen")
     _merge_at_rest(world)
-    assert world.n == 1                          # a horizon excavates no crater
+    assert world.n == 1
     hole = world.bodies[0]
     assert hole.kind == KIND_BLACK_HOLE
     assert world.temperature[0] == units.hawking_temperature_k(160.0)
@@ -450,8 +442,8 @@ def test_a_craft_is_one_way_through_every_path():
     craft = world.add("Shuttle", materials.SPACECRAFT, units.EARTH_MASS * 1e-18,
                       units.CRAFT_RADIUS, np.zeros(2), np.zeros(2), kind=KIND_CRAFT,
                       temperature=250.0)
-    edits.set_mass(world, 0, 1.0)            # no amount of mass ignites a shuttle
-    edits.collapse(world, 0)                 # nor collapses one
+    edits.set_mass(world, 0, 1.0)
+    edits.collapse(world, 0)
     assert craft.kind == KIND_CRAFT
     assert world.temperature[0] == 250.0
     check_world(world)

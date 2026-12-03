@@ -81,8 +81,6 @@ def click_id(ui, state, cid, payload=None, ctx=None):
     return control
 
 
-# --- what is on screen ------------------------------------------------------------
-
 def test_the_whole_interface_is_present_without_a_selection(ui):
     assert {"tool.look", "tool.throw", "tool.edit", "panel.bodies",
             "time.pause", "time.slower", "time.faster", "sim.reset",
@@ -114,8 +112,6 @@ def test_the_active_tool_is_the_lit_button(state, ui):
     assert find(ui, "tool.throw").active
     assert not find(ui, "tool.look").active
 
-
-# --- tools ------------------------------------------------------------------------
 
 @pytest.mark.parametrize("cid,name", [("tool.look", "Look"),
                                       ("tool.throw", "Throw"),
@@ -175,8 +171,6 @@ def test_the_material_arrows_walk_through_the_substances(state, ui):
     assert state.sim.world.bodies[state.selected_index].material.key != first
 
 
-# --- time -------------------------------------------------------------------------
-
 def test_the_pause_button_toggles_and_relabels(state, ui):
     assert not state.sim.paused
     assert find(ui, "time.pause").label == "Pause"
@@ -216,8 +210,6 @@ def test_restart_puts_the_solar_system_back(state, ui):
     assert state.sim.world.n > before
     assert state.selected_id is None
 
-
-# --- view toggles -----------------------------------------------------------------
 
 @pytest.mark.parametrize("cid,attr", [("view.trails", "show_trails"),
                                       ("view.sizes", "real_size"),
@@ -392,8 +384,6 @@ def test_a_disabled_control_does_nothing_when_clicked(state, ui):
     assert not ui.perform(grid, state, None)
 
 
-# --- the body list ----------------------------------------------------------------
-
 def test_the_list_offers_every_body_by_name(state, ui):
     names = [c.label for c in ui.controls if c.id == "select.body"]
     assert "Earth" in names and "Jupiter" in names
@@ -468,8 +458,6 @@ def test_bodies_destroyed_under_an_open_list_do_not_break_it(state, ui):
     assert len([c for c in ui.controls if c.id == "select.body"]) == 2
 
 
-# --- the selected body ------------------------------------------------------------
-
 def test_the_action_buttons_appear_only_with_a_selection(state, ui):
     assert find(ui, "body.follow") is None
     state.select(state.sim.world.bodies[3].id)
@@ -518,8 +506,6 @@ def test_delete_removes_the_body_and_clears_the_selection(state, ui):
     assert state.sim.world.index_of(body.id) is None
     assert state.selected_id is None
 
-
-# --- press, release and what the world sees ---------------------------------------
 
 def test_a_press_on_a_button_never_reaches_the_world(state, ui):
     button = find(ui, "time.pause")
@@ -589,8 +575,6 @@ def test_clicking_a_button_does_not_also_throw_a_body(state, ui):
     assert state.sim.paused
 
 
-# --- holding a stepper ------------------------------------------------------------
-
 def test_a_held_stepper_repeats_but_only_after_a_pause(state, ui):
     from src.app import ui as ui_module
     earth = next(b for b in state.sim.world.bodies if b.name == "Earth")
@@ -645,8 +629,6 @@ def test_a_stepper_acts_on_the_way_down(state, ui):
     assert float(state.sim.world.mass[state.selected_index]) > before
 
 
-# --- the help panel ---------------------------------------------------------------
-
 def test_help_is_modal_and_a_click_outside_puts_it_away(state, ui):
     state.help_visible = True
     ui.build(state, SIZE)
@@ -676,8 +658,6 @@ def test_the_help_close_button_closes_it(state, ui):
     click(ui, state, close)
     assert not state.help_visible
 
-
-# --- everything at once -----------------------------------------------------------
 
 def test_every_control_of_every_tool_can_be_pressed_without_raising(state, ui):
     from src.app.tools import EditTool, LaunchTool, SelectTool
@@ -727,8 +707,6 @@ def test_a_tiny_window_still_lays_out_without_raising(state, ui):
         ui.build(state, size)
         assert ui.controls
 
-
-# --- the promise this interface makes ---------------------------------------------
 
 #: The entries in the help table that are not keys at all, or whose mouse
 #: equivalent is a gesture rather than a button: the wheel, dragging and
@@ -785,8 +763,6 @@ def test_every_button_says_what_it_does(state, ui):
             if control.clickable:
                 assert control.hint(), "%s explains nothing" % control.id
 
-
-# --- locking a property -----------------------------------------------------------
 
 def _edit_earth(state, ui):
     earth = next(b for b in state.sim.world.bodies if b.name == "Earth")
@@ -859,8 +835,6 @@ def test_both_lock_keys_are_documented_and_have_buttons(state, ui):
     _edit_earth(state, ui)
     assert {c.hotkey for c in ui.controls} >= {"K", "U"}
 
-
-# --- the bottom hotbar --------------------------------------------------------------
 
 def test_the_tool_picker_and_transport_share_the_bottom_hotbar(ui):
     tool_bottoms = {c.rect.bottom for c in ui.controls
@@ -1000,8 +974,6 @@ def test_reselecting_the_same_body_brings_the_tether_back(state, ui):
     assert _tether_visible(ui, state)
 
 
-# --- the explain panel --------------------------------------------------------------
-
 def _make_a_report(state):
     from src.app.state import SETTLE_MS
     from src.app.tools import EditTool
@@ -1075,8 +1047,6 @@ def test_turning_explanations_off_hides_a_standing_report(state, ui):
     assert find(ui, "explain.close") is None
 
 
-# --- saving and loading ---------------------------------------------------------------
-
 @pytest.fixture
 def saving(tmp_path):
     from src.app.saves import SlotStore
@@ -1146,7 +1116,6 @@ def test_overwrite_reads_as_a_question_and_a_stray_press_disarms(saving):
     click_id(ui, st, "slot.save", 1)
     armed = find(ui, "slot.save", 1)
     assert armed.label == "Overwrite?" and armed.danger and armed.active
-    # A press on the panel background, off every button.
     pos = (ui.modal.x + 2, ui.modal.bottom - 2)
     ui.on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1), st)
     ui.on_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=pos, button=1), st)

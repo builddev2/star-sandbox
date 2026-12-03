@@ -87,7 +87,6 @@ def test_clamp_contact_radii_caps_at_half_the_gap_to_a_close_neighbour():
               np.array([0.0, 0.0]), np.zeros(2))
     world.add("B", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,
               np.array([0.01, 0.0]), np.zeros(2))
-    # Ask for something absurdly oversized; the clamp must win.
     candidate = np.array([1.0, 1.0])
     clamped = world.clamp_contact_radii(candidate)
     assert np.all(clamped <= 0.005 + 1e-15)

@@ -173,7 +173,6 @@ def test_starfield_draws_stars():
     surface = pygame.Surface((320, 200))
     surface.fill(palette.SPACE)
     Starfield(320, 200, count=200).draw(surface, Camera(320, 200))
-    # Every requested star must land on screen, give or take overlaps.
     assert _stars(surface) > 150
 
 

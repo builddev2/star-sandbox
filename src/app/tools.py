@@ -182,7 +182,7 @@ class SelectTool(DragPan, Tool):
 
 @dataclass(frozen=True)
 class LaunchPreset:
-    key: int                 # 1..6, the number key that selects it
+    key: int
     label: str
     material_key: str
     radius_km: float
@@ -253,8 +253,6 @@ class LaunchTool(TargetLock, Tool):
         """Aim for a circular orbit -- held Shift or the latched button."""
         return self.shift or self.lock_circular
 
-    # --- buttons ----------------------------------------------------------------
-
     def controls(self, state, metrics):
         rows = []
         for k, preset in enumerate(PRESETS):
@@ -288,8 +286,6 @@ class LaunchTool(TargetLock, Tool):
             self.picking_target = not self.picking_target
             return True
         return False
-
-    # --- events -----------------------------------------------------------------
 
     def on_event(self, event, state):
         if event.type == pygame.KEYDOWN:
@@ -331,8 +327,6 @@ class LaunchTool(TargetLock, Tool):
             return True
 
         return False
-
-    # --- physics ----------------------------------------------------------------
 
     def _reference_speed(self, state, pos):
         """Circular-orbit speed at ``pos``: the natural unit for a throw here."""
@@ -449,8 +443,6 @@ class LaunchTool(TargetLock, Tool):
         state.select(body.id)
         state.sim.refresh()
 
-    # --- overlay ----------------------------------------------------------------
-
     def draw_overlay(self, surface, state, font):
         preset = PRESETS[self.preset_index]
         camera = state.camera
@@ -467,7 +459,6 @@ class LaunchTool(TargetLock, Tool):
                                    (tx + dx * 11, ty + dy * 11))
 
         if self._origin is None or self._cursor is None:
-            # What can be thrown is on the buttons now, not in a legend here.
             return
 
         pos, vel = self._tentative(state)
@@ -525,8 +516,6 @@ class EditTool(Tool):
     def __init__(self):
         self.field_index = 0
         self._drag_x = None
-
-    # --- buttons ----------------------------------------------------------------
 
     def _fields(self, world, index):
         return edits.edit_fields(world.bodies[index])
@@ -867,8 +856,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         #: plans runs a closest-approach search apiece.
         self._compare_cache = None
 
-    # --- what we are flying -----------------------------------------------------
-
     def _craft(self, state):
         """The craft this tool is flying.
 
@@ -888,7 +875,7 @@ class FlyTool(TargetLock, DragPan, Tool):
         if self.craft_id is not None:
             remembered = state.sim.world.body_by_id(self.craft_id)
             if remembered is None:
-                self.craft_id = None          # destroyed; stop pointing at it
+                self.craft_id = None
             return remembered
         return None
 
@@ -916,8 +903,6 @@ class FlyTool(TargetLock, DragPan, Tool):
             return None
         return craft.plan[0]
 
-    # --- launching --------------------------------------------------------------
-
     def _launch(self, state):
         """Put a craft in orbit beside the selected body.
 
@@ -944,7 +929,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         if radius <= 0.0:
             return None
 
-        # A small rotation ahead of the parent, on the same circle.
         angle = LAUNCH_OFFSET
         cos_a, sin_a = math.cos(angle), math.sin(angle)
         offset = np.array([cos_a * rel[0] - sin_a * rel[1],
@@ -969,8 +953,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         state.select(body.id)
         state.sim.refresh()
         return body
-
-    # --- buttons ----------------------------------------------------------------
 
     def _default_lead(self, state):
         """Where a fresh node lands: a quarter of the way round the orbit.
@@ -1421,8 +1403,6 @@ class FlyTool(TargetLock, DragPan, Tool):
             "affordable_transfer": transfer_dv <= craft.fuel_dv,
         }
 
-    # --- events -----------------------------------------------------------------
-
     def on_event(self, event, state):
         """Keys.  Every one re-checks its own precondition, because a key
         never passes through ``UiLayer.perform``'s ``clickable`` gate -- a
@@ -1475,8 +1455,6 @@ class FlyTool(TargetLock, DragPan, Tool):
             state.select(state.sim.world.bodies[index].id)
         else:
             state.selected_id = None
-
-    # --- overlay ----------------------------------------------------------------
 
     #: How long an encounter result stays good, milliseconds.  The search is a
     #: few hundred Kepler propagations; recomputing it for every frame would be

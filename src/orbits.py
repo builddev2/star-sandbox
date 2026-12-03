@@ -74,7 +74,6 @@ def elements_from_state(mu, rel_pos, rel_vel):
     rv = rx * vx + ry * vy
 
     energy = 0.5 * v2 - mu / r
-    # Eccentricity vector.
     c1 = v2 - mu / r
     ex = (c1 * rx - rv * vx) / mu
     ey = (c1 * ry - rv * vy) / mu
@@ -409,7 +408,6 @@ def dominant_attractor(world, index):
     dv = vel - vel[index]
     v2 = np.einsum("ij,ij->i", dv, dv)
 
-    # Hill radius of every candidate, measured about the system's primary.
     from_primary = pos - pos[heaviest]
     a = np.sqrt(np.einsum("ij,ij->i", from_primary, from_primary))
     hill = units.hill_radius(mass, mass[heaviest], a)
@@ -497,7 +495,6 @@ def circular_velocity(world, attractor, rel, sense=None):
     if r <= 0.0:
         return world.vel[attractor].copy()
 
-    # Rotate the radius vector a quarter turn to get the tangential direction.
     tangent = np.array([-rel[1], rel[0]]) / r
     if sense is not None and float(np.dot(tangent, sense)) < 0.0:
         tangent = -tangent

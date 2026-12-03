@@ -91,7 +91,6 @@ def test_fragment_radii_follow_from_mass_and_density():
     resolver.shatter(world, c)
     for k in range(world.n):
         actual = units.density_from_mass_radius(world.mass[k], world.radius[k])
-        # All fragments share the mean density of the two parents.
         assert actual == pytest.approx(density, rel=0.5)
 
 
@@ -128,13 +127,10 @@ def test_resolver_returns_event_count_and_refreshes_the_integrator():
     events, event = resolver.resolve(world, integrator, prev)
     assert events == 1
     assert event is not None and event.outcome == collisions.DISRUPT
-    # Accelerations must match the post-collision configuration.
     expected = np.zeros_like(world.acc)
     integrator.accelerations(world.pos, world.mass, world.n, expected)
     assert np.allclose(world.acc[:world.n], expected[:world.n])
 
-
-# --- energy-bounded fragments -----------------------------------------------------
 
 def test_remnant_fraction_follows_the_universal_law():
     assert abs(collisions.largest_remnant_fraction(1.0) - 0.5) < 1e-9

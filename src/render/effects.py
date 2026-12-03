@@ -125,8 +125,6 @@ class EffectField:
         """Drop every particle.  A loaded world has no impact to show."""
         self.particles = []
 
-    # --- spawning ----------------------------------------------------------
-
     def spawn(self, event):
         """Turn one physics ``ImpactEvent`` into particles."""
         scale_r = max(event.target_radius, event.projectile_radius, 1e-12)
@@ -211,7 +209,6 @@ class EffectField:
             direction = np.array([math.cos(angles[k]), math.sin(angles[k])])
             travel = scale_r * starts[k]
             start = np.asarray(pos, dtype=float) + direction * travel
-            # Inward, arriving at the centre exactly as the particle expires.
             spark_vel = -direction * (travel / SWALLOW_LIFE_S)
             self._add(_Particle("spark", start, spark_vel, SWALLOW_LIFE_S,
                                 scale_r * 0.10, scale_r * 0.02,
@@ -222,8 +219,6 @@ class EffectField:
         if len(self.particles) > MAX_PARTICLES:
             del self.particles[: len(self.particles) - MAX_PARTICLES]
 
-    # --- stepping ------------------------------------------------------------
-
     def update(self, dt_seconds):
         """Advance every particle by real seconds and drop the expired ones."""
         if not self.particles:
@@ -232,8 +227,6 @@ class EffectField:
             p.age += dt_seconds
             p.pos = p.pos + p.vel * dt_seconds
         self.particles = [p for p in self.particles if p.alive]
-
-    # --- drawing ---------------------------------------------------------------
 
     def draw(self, surface, camera):
         if not self.particles:

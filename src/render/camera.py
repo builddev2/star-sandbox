@@ -32,8 +32,6 @@ class Camera:
         self.log_zoom = math.log(width / au_across)
         self.follow_id = None
 
-    # --- zoom -------------------------------------------------------------------
-
     @property
     def zoom(self):
         """Pixels per AU."""
@@ -49,7 +47,6 @@ class Camera:
         self.log_zoom = min(max(self.log_zoom, math.log(MIN_ZOOM)), math.log(MAX_ZOOM))
 
         if anchor is not None:
-            # Re-centre so the anchored world point lands back under the cursor.
             moved = self.screen_to_world(sx, sy)
             self.centre += anchor - moved
 
@@ -72,8 +69,6 @@ class Camera:
         """
         lo, hi = math.log(MIN_ZOOM), math.log(MAX_ZOOM)
         self.log_zoom = lo + min(1.0, max(0.0, frac)) * (hi - lo)
-
-    # --- panning and following ---------------------------------------------------
 
     def pan_pixels(self, dx, dy):
         """Drag the view by a screen delta.  Dragging right moves the world right."""
@@ -109,8 +104,6 @@ class Camera:
         self.log_zoom = math.log(min(self.height, self.width) * 0.5 / span)
         self.log_zoom = min(max(self.log_zoom, math.log(MIN_ZOOM)),
                             math.log(MAX_ZOOM))
-
-    # --- projection --------------------------------------------------------------
 
     def world_to_screen(self, point):
         zoom = self.zoom

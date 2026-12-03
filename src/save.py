@@ -69,8 +69,6 @@ class Session:
     au_across: float
 
 
-# --- writing ------------------------------------------------------------------------
-
 def to_data(world, session, name, scenario_label, now=None):
     """The whole save as a JSON-able dict: header, world, session."""
     bodies = []
@@ -114,8 +112,6 @@ def to_data(world, session, name, scenario_label, now=None):
     }
 
 
-# --- reading ------------------------------------------------------------------------
-#
 # Every value is checked for type and range, not merely converted: ``float("nan")``
 # and ``bool("false")`` both succeed, and a single NaN mass turns every position in
 # the world into NaN within a day.  A bool is not accepted as a number (JSON has

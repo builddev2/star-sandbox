@@ -23,8 +23,6 @@ def _sun_and(material, mass, radius, distance, vel=(0.0, 0.0)):
     return world
 
 
-# --- thermal ablation ----------------------------------------------------------------
-
 def test_a_body_at_one_au_is_untouched_by_heat():
     world = _sun_and(ROCK, units.EARTH_MASS * 1e-6, units.EARTH_RADIUS * 0.01, 1.0)
     resolver = collisions.CollisionResolver(seed=1)
@@ -62,8 +60,6 @@ def test_ablation_leaves_a_distant_body_and_the_star_alone():
     assert {b.id for b in world.bodies} == {sun_id, body_id}
     assert float(world.mass[0]) == pytest.approx(sun_mass, rel=1e-15)
 
-
-# --- tidal disruption ------------------------------------------------------------
 
 def test_tidal_stress_ratio_grows_as_the_cube_of_closeness():
     world = _sun_and(ROCK, units.EARTH_MASS, units.EARTH_RADIUS, 1.0)

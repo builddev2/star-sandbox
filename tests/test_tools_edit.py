@@ -125,7 +125,7 @@ def test_editing_material_changes_it(state):
     fields = edits.edit_fields(state.sim.world.bodies[state.selected_index])
     before = state.sim.world.bodies[state.selected_index].material.key
     for _ in range(fields.index("material")):
-        state.tool.on_event(_key(pygame.K_DOWN), state)  # to material
+        state.tool.on_event(_key(pygame.K_DOWN), state)
     state.tool.on_event(_key(pygame.K_RIGHT), state)
     assert state.sim.world.bodies[state.selected_index].material.key != before
 
@@ -224,8 +224,6 @@ def test_the_panel_survives_every_body_and_every_field(state):
             state.tool.field_index = field
             assert state.tool.controls(state, metrics)
 
-
-# --- locking ----------------------------------------------------------------------
 
 def _locks(rows):
     return [c for row in rows for c in row if c.id == "edit.lock"]
@@ -456,8 +454,6 @@ def test_the_padlock_tooltip_does_not_promise_K_acts_on_this_row(state):
     for lock in _locks(state.tool.controls(state, _metrics())):
         assert "the row that is picked" in lock.tooltip, lock.tooltip
 
-
-# --- a control from a panel the body has outgrown ---------------------------------
 
 def _stale_planet_controls(state):
     """The Edit panel for a planet, and then a body that is no longer one.

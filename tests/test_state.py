@@ -226,8 +226,6 @@ def test_cycling_selection_restamps_the_time(state):
     assert state.selected_at >= before
 
 
-# --- saving, loading, the menus ------------------------------------------------------
-
 @pytest.fixture
 def store(tmp_path):
     from src.app.saves import SlotStore
@@ -352,7 +350,7 @@ def test_opening_load_does_not_create_the_saves_folder(saving_state, store):
     st.open_start()
     st.open_load()
     assert not os.path.isdir(store.directory)
-    st.close_dialog()            # back to start
+    st.close_dialog()
     st.start_new()
     st.open_saves()
     assert st.dialog.can_save
@@ -524,7 +522,7 @@ def test_a_vanished_slot_relists_after_a_failed_rename(saving_state, store):
     st.save_slot(1)
     os.remove(store.path(1))
     st.begin_rename(1)
-    st.rename_commit()                   # must not raise
+    st.rename_commit()
     assert st.dialog.slots[0] is None
 
 
@@ -580,10 +578,10 @@ def test_rename_and_arm_cancel_each_other(saving_state):
     st = saving_state
     st.open_saves()
     st.save_slot(1)
-    st.save_slot(1)                          # armed
+    st.save_slot(1)
     st.begin_rename(1)
     assert st.dialog.armed is None and st.dialog.renaming == 1
-    st.save_slot(1)                          # arms again, and leaves the field
+    st.save_slot(1)
     assert st.dialog.renaming is None and st.dialog.armed == 1
 
 
@@ -600,7 +598,7 @@ def test_describe_slot_reads_well(saving_state, store):
     assert st.describe_slot(odd).endswith("yesterday")
     junk = SlotInfo(1, "x", "2026-09-12T14:03",
                     {"scenario_label": "Solar", "days": "abc", "bodies": None}, True)
-    text = st.describe_slot(junk)           # must not raise
+    text = st.describe_slot(junk)
     assert text.startswith("Solar") and "?" in text
 
 
@@ -614,8 +612,6 @@ def test_restart_closes_nothing_but_loading_resets_the_tool(saving_state):
     st.load_slot(1)
     assert isinstance(st.tool, FlyTool) and st.tool is not old_tool
 
-
-# --- the orbit timer ---------------------------------------------------------------
 
 def _earth(st):
     return next(b for b in st.sim.world.bodies if b.name == "Earth")
@@ -646,7 +642,6 @@ def test_the_timer_survives_a_tool_switch(state):
 
 
 def test_restart_drops_the_timer(state):
-    # Deleting the line in reset() makes this fail.
     state.select(_earth(state).id)
     state.start_timer()
     state.reset()
@@ -654,7 +649,6 @@ def test_restart_drops_the_timer(state):
 
 
 def test_load_drops_the_timer(saving_state):
-    # Deleting the line in load_slot() makes this fail.
     st = saving_state
     st.open_saves()
     st.save_slot(1)

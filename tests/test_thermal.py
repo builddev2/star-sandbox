@@ -14,8 +14,6 @@ ICE = materials.get("ice")
 HYDROGEN = materials.get("hydrogen")
 
 
-# --- constants and conversions -------------------------------------------------
-
 def test_stefan_boltzmann_is_the_si_value():
     assert units.STEFAN_BOLTZMANN == pytest.approx(5.670374419e-8, rel=1e-9)
 
@@ -39,8 +37,6 @@ def test_the_editable_range_spans_the_background_to_hotter_than_any_star():
     assert units.MIN_TEMPERATURE_K == pytest.approx(units.CMB_TEMPERATURE_K)
     assert units.MAX_TEMPERATURE_K > units.SUN_TEMPERATURE_K * 10.0
 
-
-# --- material properties -------------------------------------------------------
 
 def test_every_material_has_a_real_albedo_and_heat_capacity():
     for m in materials.MATERIALS:
@@ -66,8 +62,6 @@ def test_a_singularity_reflects_nothing_and_cannot_be_heated():
     assert materials.SINGULARITY.albedo == 0.0
     assert materials.SINGULARITY.heat_capacity_j_kgk == math.inf
 
-
-# --- equilibrium ---------------------------------------------------------------
 
 def _sun_and(material, distance, mass=units.EARTH_MASS,
              radius=units.EARTH_RADIUS, sun_mass=1.0):
@@ -212,8 +206,6 @@ def test_a_black_hole_contributes_no_meaningful_heat_to_anything():
 def test_equilibrium_of_an_empty_world_is_an_empty_array():
     assert thermal.equilibrium_temperatures(World(4)).shape == (0,)
 
-
-# --- relaxation ----------------------------------------------------------------
 
 def test_a_hot_rock_near_earths_orbit_cools_over_days_not_millennia():
     """The whole point of the skin: heating a body right through gives a time
@@ -406,8 +398,6 @@ def test_a_stale_temperature_lock_does_not_stop_a_star_being_pinned():
     thermal.advance(world, 10.0)
     assert float(world.temperature[0]) == pytest.approx(units.star_temperature(1.0))
 
-
-# --- impact heating ------------------------------------------------------------
 
 def test_impact_heating_scales_with_energy_and_against_heat_capacity():
     a = thermal.impact_heating(ROCK, 1.0)

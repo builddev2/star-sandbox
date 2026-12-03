@@ -55,8 +55,6 @@ ATMOSPHERE_STRENGTH = 0.55
 ATMOSPHERE_HALO = 0.09
 
 
-# --- noise --------------------------------------------------------------------
-
 def _lattice(n, seed):
     """A seeded n x n lattice of random values in 0..1."""
     return np.random.default_rng(int(seed) & 0xFFFFFFFF).random((n, n))
@@ -123,8 +121,6 @@ def _toward(colour, tone, t):
     return colour + (_rgb(tone)[None, None, :] - colour) * t[..., None]
 
 
-# --- the ladder ---------------------------------------------------------------
-
 def shade_radius(px):
     """The radius the shader actually runs at for a request of ``px``."""
     px = max(1, int(px))
@@ -143,8 +139,6 @@ def sphere_size(px, atmosphere):
     pad = int(math.ceil(ATMOSPHERE_HALO * px)) + 1 if atmosphere else 0
     return 2 * (px + pad) + 1
 
-
-# --- the sphere ---------------------------------------------------------------
 
 def _geometry(px, pad):
     """Per-pixel distance, unit-sphere coordinates and coverage alpha for a
@@ -262,7 +256,6 @@ def _albedo(u, v, z, style, tones, seed):
         clouds = _smoothstep(0.55, 0.75, fbm(lon * 1.5, lat, seed + 23, octaves=4, cells=6))
         return _toward(colour, cloud, 0.55 * clouds)
 
-    # Unknown style: a plain mid-toned ball.
     return np.broadcast_to(_rgb(mid), u.shape + (3,)).copy()
 
 
@@ -295,12 +288,9 @@ def sphere(px, lit_angle, tones, style, seed, atmosphere=None):
 
     if atmosphere is not None:
         atm = _rgb(atmosphere)
-        # A Fresnel rim on the disc, brighter on the day side.
         fresnel = np.power(1.0 - z, 3.0)
         day = 0.15 + 0.85 * np.clip(light, 0, 1)
         rgb = rgb + atm[None, None, :] * (ATMOSPHERE_STRENGTH * fresnel * day * alpha)[..., None]
-        # A soft halo just outside the rim, carried in alpha, brighter toward
-        # the light.
         halo_w = max(1.0, ATMOSPHERE_HALO * shade_px)
         outside = np.clip((r - shade_px + 0.5) / halo_w, 0.0, 1.0)
         halo = (1.0 - outside) ** 2 * (r > shade_px - 0.5) * 0.9
@@ -322,8 +312,6 @@ def sphere(px, lit_angle, tones, style, seed, atmosphere=None):
         surface = pygame.transform.smoothscale(surface, (size, size))
     return surface
 
-
-# --- stars --------------------------------------------------------------------
 
 #: Glow radius as a multiple of a star's disc radius.
 GLOW_SCALE = 2.2

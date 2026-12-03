@@ -25,8 +25,6 @@ DEFAULT_BUDGET_S = 0.012
 
 class Simulation:
     def __init__(self, world=None, seed=1234):
-        # Load the compiled kernels in the background; the numpy path runs
-        # until they are warm (fastkernels' docstring).
         fastkernels.start()
         self.world = world if world is not None else scenarios.solar_system()
         self.integrator = Integrator(self.world.capacity)
@@ -46,8 +44,6 @@ class Simulation:
         #: substep loop below is one float comparison rather than a scan.
         #: Kept current by refresh(), reset(), and every burn that fires.
         self._next_burn_time = maneuver.next_burn_time(self.world)
-
-    # --- lifecycle --------------------------------------------------------------
 
     def reset(self, scenario="solar_system", **kwargs):
         scenarios.REGISTRY[scenario](world=self.world, **kwargs)
@@ -69,8 +65,6 @@ class Simulation:
         """
         self.integrator.refresh(self.world)
         self._next_burn_time = maneuver.next_burn_time(self.world)
-
-    # --- stepping ---------------------------------------------------------------
 
     def advance(self, days, budget_s=DEFAULT_BUDGET_S):
         """Advance up to ``days``, stopping early if the wall-clock budget runs out.
@@ -215,8 +209,6 @@ class Simulation:
                 SOFTENING * SOFTENING, units.G, DT_BASE, MAX_K, ETA,
                 units.AU_M, units.QD_STRENGTH_SI, units.QD_STRENGTH_EXP,
                 units.AUD2_TO_MS2)
-
-    # --- trails -----------------------------------------------------------------
 
     def update_trails(self):
         """Sample every body's trail once per frame, never per substep."""

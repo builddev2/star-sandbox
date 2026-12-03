@@ -166,8 +166,6 @@ class UiLayer:
         self._repeat_at = 0
         self._cursor_is_hand = None
 
-    # --- layout ------------------------------------------------------------------
-
     def build(self, state, size, ctx=None):
         """Rebuild every control for the current frame."""
         width, height = size
@@ -208,8 +206,6 @@ class UiLayer:
         self._place([(self._modal_control,
                       pygame.Rect(self.modal.right - m.icon_btn_w - m.gap,
                                   self.modal.y + m.gap, m.icon_btn_w, m.btn_h))])
-
-    # --- the start menu and the slot list ---------------------------------------
 
     def _build_dialog(self, state, m):
         if state.dialog.kind == DIALOG_START:
@@ -667,8 +663,6 @@ class UiLayer:
         self._place([(control, pygame.Rect(
             rect.right - m.icon_btn_w - 2, rect.y + 2, m.icon_btn_w, m.icon_btn_w))])
 
-    # --- hit testing -------------------------------------------------------------
-
     def control_at(self, pos):
         """Topmost clickable control under a point, or None.
 
@@ -689,8 +683,6 @@ class UiLayer:
     def blocks(self, pos):
         """True if the interface owns this point and the world must not see it."""
         return self.control_at(pos) is not None or self.over_panel(pos)
-
-    # --- events ------------------------------------------------------------------
 
     def on_event(self, event, state, ctx=None):
         """Handle one event.  Returns True when the world must not also see it."""
@@ -730,7 +722,6 @@ class UiLayer:
                     self.perform(control, state, ctx)
                     self._repeat_at = pygame.time.get_ticks() + REPEAT_DELAY_MS
                 return True
-            # A press that misses the quit button is an answer of "no" too.
             state.cancel_quit()
             if state.dialog is not None:
                 # Off every button while a dialog is up: an answer of "no" to
@@ -783,8 +774,6 @@ class UiLayer:
             self._repeat_at = now + REPEAT_INTERVAL_MS
         return fired
 
-    # --- actions -----------------------------------------------------------------
-
     def perform(self, control, state, ctx=None):
         """Run the action behind a control.  Returns True if anything happened.
 
@@ -797,12 +786,9 @@ class UiLayer:
             return False
         cid, payload = control.id, control.payload
 
-        # Doing anything else at all is an answer of "no" to a waiting quit.
         if cid != "app.quit":
             state.cancel_quit()
 
-        # Doing anything but the second press is an answer of "no" to a
-        # waiting Overwrite? as well.
         if cid != "slot.save":
             state.disarm()
 
@@ -938,8 +924,6 @@ class UiLayer:
             return bool(tool.perform(control, state))
         return False
 
-    # --- drawing -----------------------------------------------------------------
-
     def draw(self, surface, state):
         """Panels first, then every control, then the help, then one tooltip."""
         if state.dialog is not None:
@@ -975,8 +959,6 @@ class UiLayer:
                         pressed=control is self._pressed)
 
         if self._modal_is_help:
-            # Dim everything else so the help reads as one thing to deal with,
-            # then put the panel and its close button on top of the dimming.
             veil = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
             veil.fill((0, 0, 0, 128))
             surface.blit(veil, (0, 0))

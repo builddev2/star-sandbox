@@ -182,7 +182,6 @@ def nearest_distance(pos, n):
     return out
 
 
-# --- the whole substep loop ----------------------------------------------------------
 #: Exit codes of run_substeps.  EXIT_DONE: reached ``days`` or ``max_steps``.
 #: The others mean the last step taken needs Python to finish it -- a burn is
 #: due, a non-immune pair touched, or a tide reached its victim's strength --

@@ -21,7 +21,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 
-# --------------------------------------------------------------------------- children
 def _child_env(repo):
     os.environ["SDL_VIDEODRIVER"] = "dummy"; os.environ["SDL_AUDIODRIVER"] = "dummy"
     sys.path.insert(0, repo)
@@ -108,7 +107,6 @@ def child_blackhole(repo, days):
             "sim_days": float(sim.world.time), "finite": bool(np.all(np.isfinite(sim.world.pos[:sim.world.n])))}
 
 
-# --------------------------------------------------------------------------- parent
 def run_child(args, timeout=900):
     t_spawn = time.time()
     cmd = [sys.executable, os.path.abspath(__file__), "--child"] + [str(x) for x in args] + ["--spawn", repr(t_spawn)]

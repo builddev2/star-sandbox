@@ -164,8 +164,6 @@ def test_a_kernel_failing_at_run_time_falls_back_once(monkeypatch, caplog):
     _close(w_ref, w, 1e-9)
 
 
-# --- fresh processes: start-up, the environment switch, numba missing -----------
-
 _CHILD = r"""
 import json, math, sys, time
 {prelude}

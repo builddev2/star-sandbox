@@ -35,7 +35,7 @@ def test_the_curve_has_a_minimum_between_a_boulder_and_a_mountain():
     lo = units.disruption_threshold(1.0 / units.AU_M, rho)
     hi = units.disruption_threshold(1.0e5 / units.AU_M, rho)
     mid = units.disruption_threshold(110.0 / units.AU_M, rho)
-    assert mid < lo and mid < hi          # the curve has its minimum in between
+    assert mid < lo and mid < hi
 
 
 def test_toughness_scales_only_the_strength_branch():
@@ -53,8 +53,6 @@ def test_every_material_declares_toughness_and_vapour_point():
         assert m.toughness > 0.0
         assert m.vapour_temperature_k > 0.0
 
-
-# --- outcome classification -----------------------------------------------------
 
 def _pair(m1, r1, m2, r2, sep_factor, v, offset=0.0):
     """Two bodies on a collision course, run through the real swept detector

@@ -215,10 +215,6 @@ def test_the_explain_panel_fits_at_every_window_size():
                 assert rect.top >= m.content_top
                 assert rect.bottom <= m.content_bottom
 
-                # The close and (when shown) maths buttons ui.py places on
-                # top of this panel must land inside it -- a button drawn on
-                # its own panel is the whole point of _build_explain reading
-                # the same rect this test just computed.
                 state = AppState(Simulation(world), Camera(width, height),
                                  ViewSettings())
                 state.explain.report = report

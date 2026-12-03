@@ -33,7 +33,7 @@ class SlotInfo:
 
 def default_directory():
     """``saves/`` at the repository root: two levels up from this package."""
-    here = os.path.dirname(os.path.abspath(__file__))       # src/app
+    here = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(os.path.dirname(os.path.dirname(here)), "saves")
 
 

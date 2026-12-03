@@ -63,7 +63,6 @@ def test_a_node_in_the_future_is_evaluated_where_the_craft_will_be():
     period = 2.0 * math.pi / math.sqrt(units.G)
     node = maneuver.Maneuver(due_time=period * 0.5, prograde=0.0)
     _mu, pos, _vel = maneuver.node_state(world, 1, node)
-    # Half an orbit on: the far side of the circle.
     assert pos[0] < -0.99
 
 
@@ -155,7 +154,7 @@ def test_two_circular_orbits_come_closest_at_the_difference_of_their_radii():
     mu = units.G
     craft_pos = np.array([1.0, 0.0])
     craft_vel = np.array([0.0, math.sqrt(mu / 1.0)])
-    target_pos = np.array([-1.5, 0.0])          # starts on the far side
+    target_pos = np.array([-1.5, 0.0])
     target_vel = np.array([0.0, -math.sqrt(mu / 1.5)])
 
     result = maneuver.closest_approach(mu, craft_pos, craft_vel,
@@ -248,7 +247,6 @@ def test_the_wait_puts_the_target_where_the_craft_will_arrive(r2):
     n2 = math.sqrt(mu / r2 ** 3)
     wait, transfer = result["wait_days"], result["transfer_days"]
 
-    # Where each body is when the craft arrives at the far side.
     craft_arrival_angle = theta_craft + n1 * wait + math.pi
     target_arrival_angle = theta_target + n2 * (wait + transfer)
     gap = (craft_arrival_angle - target_arrival_angle) % (2.0 * math.pi)
@@ -343,9 +341,6 @@ def test_side_minus_one_rotates_the_opposite_way_but_still_conserves_speed():
     assert negative["v_out"][1] == pytest.approx(-positive["v_out"][1])
     assert negative["v_out"][0] == pytest.approx(positive["v_out"][0])
     assert not np.allclose(negative["v_out"], positive["v_out"])
-
-
-# --- firing a planned burn ----------------------------------------------------------
 
 
 def test_a_burn_changes_the_world_velocity_by_exactly_its_delta_v():
@@ -454,9 +449,6 @@ def test_refining_the_window_puts_the_target_where_the_craft_arrives():
     assert refined >= 0.0
 
 
-# --- defects found by review, fixed 2026-09-04 --------------------------------------
-
-
 def test_a_flyby_with_no_approach_speed_is_a_straight_line_not_an_infinite_conic():
     """e = inf is not the limit.  A craft with no speed relative to the planet
     is on a parabolic path, e = 1, and an inspector reading e should say so
@@ -533,7 +525,6 @@ def test_the_refinement_pass_is_fine_enough_to_be_worth_having():
     t_pos, _ = orbits.propagate(mu, target_pos, target_vel, found["time"])
     exact = float(np.hypot(c_pos[0] - t_pos[0], c_pos[1] - t_pos[1]))
     assert abs(exact - found["distance"]) < 1e-12
-    # And the minimum really is a minimum: a step either side is no closer.
     for step in (-0.5, 0.5):
         c2, _ = orbits.propagate(mu, craft_pos, craft_vel, found["time"] + step)
         t2, _ = orbits.propagate(mu, target_pos, target_vel, found["time"] + step)

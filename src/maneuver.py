@@ -315,9 +315,6 @@ def scrub_lead(days, notches):
     return max(MIN_LEAD_DAYS, days * TIME_NOTCH_RATIO ** notches)
 
 
-# --- firing a planned burn ----------------------------------------------------------
-
-
 def apply_burn(world, index, node):
     """Fire ``node`` on the body at ``index`` now.  True if anything happened.
 
@@ -425,7 +422,7 @@ def refine_window(mu, craft_pos, craft_vel, target_pos, target_vel,
         return max(0.0, float(wait_days))
 
     wait = max(0.0, float(wait_days))
-    period = 2.0 * math.pi / abs(rate)          # the synodic period
+    period = 2.0 * math.pi / abs(rate)
     for _ in range(iterations):
         departure, _ = orbits.propagate(mu, craft_pos, craft_vel, wait)
         # Half a turn of the transfer ellipse from where the craft departs.

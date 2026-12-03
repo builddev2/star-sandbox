@@ -170,8 +170,6 @@ def test_a_much_heavier_jupiter_wrecks_the_solar_system(sim):
     assert abs(after["e"] - before["e"]) > 0.01, "Earth's orbit barely noticed"
 
 
-# --- temperature ------------------------------------------------------------------
-
 def test_a_planet_can_be_given_a_temperature(sim):
     i = _index(sim, "Earth")
     edits.set_temperature(sim.world, i, 900.0)
@@ -246,8 +244,6 @@ def test_a_craft_is_offered_no_edit_fields():
                       units.CRAFT_RADIUS, [1.0, 0.0], [0.0, 0.0], kind=KIND_CRAFT)
     assert edits.edit_fields(craft) == ()
 
-
-# --- locking ----------------------------------------------------------------------
 
 def test_every_body_starts_with_nothing_locked(sim):
     for body in sim.world.bodies:
@@ -353,7 +349,6 @@ def test_a_locked_density_refuses_to_change(sim):
     edits.set_density(sim.world, i, density * 4.0)
     assert edits.body_density(sim.world, i) == pytest.approx(density, rel=1e-9)
     assert float(sim.world.radius[i]) == pytest.approx(radius)
-    # set_density also relabels the composition; a refused edit relabels nothing.
     assert body.material.key == material
     edits.toggle_lock(body, "density")
     edits.set_density(sim.world, i, density * 4.0)
