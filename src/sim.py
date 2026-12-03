@@ -97,13 +97,8 @@ class Simulation:
             if fast is not False:
                 t0 = last_read
                 n = world.n
-                # The kernel steps the arrays in place; should it raise part
-                # way (fastkernels then switches itself off for good), put
-                # them back so the numpy path retakes the same substeps.
                 saved = (world.pos[:n].copy(), world.vel[:n].copy(),
                          world.acc[:n].copy())
-                # Every scalar is cast: an int where warm-up compiled a float
-                # would compile a second signature, on this thread.
                 result = fastkernels.call(
                     "run_substeps",
                     world.pos, world.vel, world.acc, world.mass, world.radius,
@@ -139,11 +134,6 @@ class Simulation:
                 self.integrator.step(world, dt)
             came_from_fast = fast is not False
             t2 = -1.0
-            # Per substep, never per frame.  At one year a second a frame
-            # is six days of simulated time, and a node checked only at
-            # frame boundaries would fire up to six days late -- millions
-            # of kilometres of miss at transfer speeds.  The cost is one
-            # float comparison; the scan happens only when one is due.
             if world.time >= self._next_burn_time:
                 if maneuver.execute_due(world):
                     self.integrator.refresh(world)
@@ -152,18 +142,12 @@ class Simulation:
             self.events += count
             if event is not None:
                 self.impacts.append(event)
-            # Refreshes the integrator itself after any change of mass, as
-            # resolve() does: ablation changes mass without destroying
-            # anything, so d_count alone cannot say when one is due.
             d_count, d_event = destruction.apply(world, self.resolver, dt,
                                                  self.integrator)
             if d_count:
                 self.events += d_count
             if d_event is not None:
                 self.impacts.append(d_event)
-            # Membership, mass, kind or temperature may have changed; re-derive
-            # the compiled loop's inputs before it runs again.  A body still
-            # ablating keeps the Python path without re-deriving every substep.
             if came_from_fast or count or d_count:
                 fast = None
             done += dt
@@ -171,12 +155,6 @@ class Simulation:
             if last_read - started >= budget_s:
                 break
 
-        # Once a frame, over what was actually simulated -- never per substep.
-        # The same call update_trails makes, and for the same reason: at ten
-        # years a second the integrator takes thousands of substeps per frame,
-        # and an O(n^2) thermal pass at 200 bodies would eat the wall-clock
-        # budget many times over.  Temperature is slow-varying and feeds back
-        # into nothing the integrator reads, so a frame is the right grain.
         thermal.advance(world, done)
 
         self.last_ratio = done / days

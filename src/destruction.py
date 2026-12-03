@@ -131,7 +131,7 @@ def apply(world, resolver, dt, integrator=None):
     hot = np.asarray(victims)[world.temperature[victims] > vapour_all]
     for i in hot.tolist():
         if world.bodies[i].kind == KIND_STAR:
-            continue                    # a star does not boil in its own light
+            continue
         hottest = float(world.temperature[i])
         vapour = world.bodies[i].material.vapour_temperature_k
         if hottest <= vapour:

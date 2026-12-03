@@ -21,20 +21,12 @@ def handle_event(event, state, ctx, ui=None):
         state.running = False
         return
 
-    # Before the interface, not after: every control was laid out against the
-    # old size, and one of them would otherwise get a click meant for a rectangle
-    # that has already moved.  A pygame.Window reports its new size as
-    # WINDOWSIZECHANGED (``x``, ``y``); VIDEORESIZE never fires for it.
     if event.type == pygame.WINDOWSIZECHANGED:
         if ctx is not None:
             ctx.resize((event.x, event.y))
             state.on_resize(ctx)
         return
 
-    # A dialog owns every event.  The interface still gets the mouse, so its
-    # buttons work as buttons; the keys go to the dialog and stop there --
-    # the throw tool must not fire through the slot list, and a name being
-    # typed must not toggle trails with every T.
     if state.dialog is not None:
         if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN,
                           pygame.MOUSEBUTTONUP, pygame.MOUSEWHEEL):
@@ -51,9 +43,6 @@ def handle_event(event, state, ctx, ui=None):
         return
 
     if event.type == pygame.MOUSEWHEEL:
-        # A wheel event carries no position of its own, so it has to be asked
-        # for -- and asked for through ctx, which is what puts it in the same
-        # internal pixels every other coordinate in the program is in.
         mx, my = ctx.mouse_pos() if ctx is not None else pygame.mouse.get_pos()
         state.camera.zoom_by(event.y, mx, my)
         return
@@ -67,11 +56,6 @@ def handle_event(event, state, ctx, ui=None):
     if command and key == pygame.K_q:
         state.running = False
     elif command and key == pygame.K_w:
-        # Cmd+W means close the window everywhere else on this platform, and
-        # would otherwise fall through to the plain W below and resize it --
-        # the one keystroke where guessing wrong is unrecoverable, since
-        # nothing here is saved.  Same two-press confirmation as the quit
-        # button, for the same reason.
         state.request_quit()
     elif command and key == pygame.K_f:
         if ctx is not None:

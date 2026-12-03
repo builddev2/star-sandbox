@@ -132,8 +132,10 @@ def test_bound_is_a_real_bool_even_with_numpy_inputs():
     mu = np.float64(units.G)
     pos, vel = orbits.state_from_elements(mu, 1.0, 0.1, 0.0, 0.0)
     el = orbits.elements_from_state(mu, np.asarray(pos), np.asarray(vel))
-    assert el["bound"] is True
-    assert type(el["bound"]) is bool
+    assert type(el["bound"]) is bool and el["bound"] is True, (
+        "elements_from_state returned bound=%r of type %s: wrap the comparison in "
+        "bool(), since mu is often a numpy scalar and a leaking np.bool_ breaks "
+        "every `is True` check downstream" % (el["bound"], type(el["bound"]).__name__))
 
 
 def test_propagate_matches_state_from_elements_after_a_known_fraction_of_a_period():

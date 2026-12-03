@@ -140,8 +140,6 @@ SPACECRAFT = Material(
 
 BY_KEY = {m.key: m for m in MATERIALS}
 
-# Reachable by key -- the Throw preset and collapse both ask for it by name --
-# without being reachable by cycling or by density search.
 BY_KEY[SINGULARITY.key] = SINGULARITY
 BY_KEY[SPACECRAFT.key] = SPACECRAFT
 

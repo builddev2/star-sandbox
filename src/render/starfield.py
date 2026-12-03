@@ -58,16 +58,6 @@ class Starfield:
         sky = pygame.Surface((w, h))
         sky.fill(palette.SPACE)
 
-        # The Milky Way: a diagonal band of low-frequency noise. The band's
-        # own envelope has to repeat with period exactly 1 over (xs, ys), the
-        # same way `value_noise` wraps its lattice -- draw() blits this same
-        # surface edge-to-edge with itself, so anything that does not close
-        # up leaves a seam at whatever offset the pan/zoom lands on (measured:
-        # a plain "distance from a diagonal line" does not, and one showed up
-        # framing an ordinary planet, not some extreme case). A sinusoid is
-        # only exactly periodic in both directions when its (xs, ys)
-        # frequencies are integers, which forces the band to a handful of
-        # rational diagonals rather than the continuous angle it drew before.
         hw, hh = max(2, w // HAZE_SCALE), max(2, h // HAZE_SCALE)
         xs, ys = np.meshgrid(np.linspace(0, 1, hw), np.linspace(0, 1, hh))
         m, n = BAND_FREQUENCIES[rng.integers(len(BAND_FREQUENCIES))]

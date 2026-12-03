@@ -24,10 +24,6 @@ from .ui import UiLayer
 
 def probe(fullscreen=False):
     """Report what SDL actually gives us.  Answers the Retina question."""
-    # Display and font only.  There is no sound in the sandbox, and the
-    # mixer's CoreAudio init can stall for fifteen seconds on a machine whose
-    # audio device is in a bad state -- a fifteen-second boot for a subsystem
-    # nothing here uses.
     pygame.display.init()
     pygame.font.init()
     ctx = open_display(fullscreen=fullscreen)
@@ -51,10 +47,6 @@ def probe(fullscreen=False):
 
 class App:
     def __init__(self, fullscreen=False, saves_dir=None):
-        # Display and font only.  There is no sound in the sandbox, and the
-        # mixer's CoreAudio init can stall for fifteen seconds on a machine whose
-        # audio device is in a bad state -- a fifteen-second boot for a subsystem
-        # nothing here uses.
         pygame.display.init()
         pygame.font.init()
         self.ctx = open_display(fullscreen=fullscreen)
@@ -67,8 +59,6 @@ class App:
         self.state.on_resize(self.ctx)
         self.state.set_tool(SelectTool)
         self.state.open_start()
-        # Lay the buttons out once before the first event, so a click landing in
-        # the opening frame hits a button rather than falling through to space.
         self.ui.build(self.state, (self.ctx.width, self.ctx.height), self.ctx)
 
     def _build_render_stack(self):
@@ -95,9 +85,6 @@ class App:
         was = (self.ctx.width, self.ctx.height)
         for event in pygame.event.get():
             handle_event(self.ctx.map_event(event), self.state, self.ctx, self.ui)
-        # Safety net for a resize that reached us through a path we do not
-        # listen for -- a maximise, a macOS tile, a window moved by script.
-        # One cheap SDL call a frame, and a no-op whenever nothing moved.
         if self.ctx.size_changed():
             self.ctx.resize()
             self.state.on_resize(self.ctx)
@@ -107,10 +94,6 @@ class App:
         state = self.state
         self.ui.update(state, self.ctx)
 
-        # What a throw can actually hit is what the eye can see: refreshed
-        # once a frame, from the same camera the aim overlay draws with, so a
-        # click and a collision agree even though the two are computed
-        # nowhere near each other.
         world = state.sim.world
         drawn = scale.contact_radii_au(world.radii, state.camera.zoom,
                                        state.camera.height,
@@ -132,8 +115,6 @@ class App:
         self.stars.draw(surface, state.camera)
         self.renderer.draw(surface, state.sim, state.camera, state.view,
                            selected_id=state.selected_id)
-        # Wall-clock, not simulated time: an impact must look the same at
-        # any time-scale, and frame_dt is real seconds.
         state.effects.update(frame_dt)
         state.effects.draw(surface, state.camera)
         if state.dialog is None:
@@ -147,8 +128,6 @@ class App:
                 state.explain_rect = None
             state.tool.draw_overlay(surface, state, self.font)
             self.hud.draw(surface, state)
-        # Built at the end of the frame, from the state that is about to be
-        # shown: next frame's clicks then hit exactly what the eye can see.
         self.ui.build(state, surface.get_size(), self.ctx)
         self.ui.draw(surface, state)
         self.ctx.present()

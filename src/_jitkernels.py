@@ -287,7 +287,6 @@ def run_substeps(pos, vel, acc, mass, radius, contact, n, now, k, done, days,
     box = np.empty((n, 4))
     floor = dt_base / 2.0 ** max_k
     while done < days and steps < max_steps:
-        # Integrator.choose_k
         dyn = math.sqrt(t2) if n >= 2 else dt_base
         target = max(eta * dyn, floor)
         wanted = int(math.ceil(math.log2(dt_base / target))) if target < dt_base else 0
@@ -300,7 +299,6 @@ def run_substeps(pos, vel, acc, mass, radius, contact, n, now, k, done, days,
         for i in range(n):
             prev[i, 0] = pos[i, 0]
             prev[i, 1] = pos[i, 1]
-        # Integrator.step
         half = 0.5 * dt
         for i in range(n):
             vel[i, 0] += half * acc[i, 0]

@@ -197,7 +197,6 @@ def collapse(world, index):
         return
     # assign does the collapse: SINGULARITY, no rings, the default spin and
     # disk, a cleared trail, the horizon radius and the Hawking temperature.
-    # A craft is one-way and refuses.
     kinds.assign(world, index, KIND_BLACK_HOLE)
 
 
@@ -214,9 +213,6 @@ def set_density(world, index, density):
     new_material = materials.nearest_by_density(density)
     body = world.bodies[index]
     if new_material is not body.material:
-        # The material is now what the body is made of; a pinned look is a
-        # claim about a body that no longer exists -- the same rule as
-        # set_material.
         body.look = None
     body.material = new_material
     kinds.assign(world, index)
@@ -227,8 +223,6 @@ def set_material(world, index, material):
     body = world.bodies[index]
     if is_locked(body, "material"):
         return
-    # The material is now what the body is made of; a pinned look is a claim
-    # about a body that no longer exists.
     body.look = None
     body.material = material
     world.radius[index] = units.radius_from_mass_density(
@@ -239,7 +233,7 @@ def set_material(world, index, material):
 def cycle_material(world, index, step=1):
     body = world.bodies[index]
     if body.kind == KIND_BLACK_HOLE:
-        return          # a hole is not made of anything to cycle through
+        return
     if is_locked(body, "material"):
         return
     keys = [m.key for m in materials.MATERIALS]
@@ -250,12 +244,6 @@ def cycle_material(world, index, step=1):
 # A lock is a standing preference for *this* body rather than a session flag,
 # which is why it lives on the Body and not in this module: select away and back,
 # or leave the Edit tool and return, and it is still there.
-#
-# It guards its **own** field and nothing else.  Locking density does not stop a
-# material swap from moving density, because ``set_material`` is editing
-# material, not density.  Chasing a value through every other field that touches
-# it is bookkeeping nobody asked for, and it would make "locked" mean something
-# slightly different in every row.
 
 
 def is_locked(body, field):

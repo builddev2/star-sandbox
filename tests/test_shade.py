@@ -318,3 +318,26 @@ def test_the_corona_is_dimmer_than_the_limb_and_fades_to_nothing():
     assert all(a > b for a, b in zip(profile, profile[1:])), "the corona must fall off, not sit on a shelf: %s" % profile
     edge = int(shade.GLOW_SCALE * px) - 1
     assert _lum(_at(surf, edge, 0)) < 8, "the glow must taper out, not stop at a circle"
+
+
+def test_a_halo_pixel_outside_the_disc_is_the_atmosphere_colour():
+    """Past the disc's edge the atmosphere halo is the only thing there, so it
+    must be exactly the atmosphere colour -- not the disc's leftover shading
+    (dark on the night side) under a partial alpha."""
+    atm = (120, 170, 255)
+    for px in (24, 40):
+        for lit in (0.0, math.pi):
+            hazy = shade.sphere(px, lit, TONES, "cratered", seed=1, atmosphere=atm)
+            rgb = pygame.surfarray.array3d(hazy).astype(int)
+            alpha = pygame.surfarray.array_alpha(hazy)
+            c = hazy.get_width() // 2
+            xs, ys = np.meshgrid(np.arange(hazy.get_width()) - c,
+                                 np.arange(hazy.get_height()) - c, indexing="ij")
+            halo_only = (np.hypot(xs, ys) >= px + 0.5) & (alpha > 0)
+            assert halo_only.any(), "px=%d drew no halo outside its disc" % px
+            worst = np.abs(rgb[halo_only] - np.array(atm)).max()
+            assert worst <= 1, (
+                "a halo pixel outside the disc (px=%d, lit=%.2f) is %d away from "
+                "the atmosphere colour: with no disc coverage the pixel kept the "
+                "disc's leftover rgb; shade.sphere must blend toward the "
+                "atmosphere colour wherever alpha < 1" % (px, lit, worst))

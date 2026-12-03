@@ -348,9 +348,6 @@ class AppState:
         for i in range(world.n):
             radius = max(float(radii[i]), 2.0)
             if world.bodies[i].kind == KIND_CRAFT and not self.view.real_size:
-                # Picking must agree with drawing (render/draw.py), or the
-                # click target and the visible shuttle disagree, and the gap
-                # widens with the window -- see scale.craft_floor_px.
                 radius = max(radius, craft_floor)
             distance = math.hypot(screen[i][0] - sx, screen[i][1] - sy)
             if distance > radius + PICK_MARGIN:
@@ -542,11 +539,6 @@ class AppState:
 
     def _session(self):
         camera = self.camera
-        # The dialog pauses the sim mechanically the moment it opens
-        # (open_saves), so sim.paused while it is up is not what he had
-        # running -- it is always True.  What belongs in the save is the
-        # pause state the dialog *found*, so a save made from a running
-        # world loads running.
         paused = (self.dialog.resume_paused
                   if self.dialog is not None and self.dialog.kind == DIALOG_SAVES
                   else self.sim.paused)
@@ -600,9 +592,6 @@ class AppState:
         try:
             self.store.write(slot, data)
         except OSError:
-            # The folder could have gone read-only, or vanished, between the
-            # dialog opening and this press -- re-list and re-check so a
-            # stale "readable" row and a lit Save button don't linger.
             d.slots = self.store.list()
             d.can_save = self.store.writable()
             return False
@@ -620,7 +609,7 @@ class AppState:
         d = self.dialog
         if d is None or self.store is None:
             return False
-        if not d.slots:              # the start dialog has no slots to index
+        if not d.slots:
             return False
         info = d.slots[slot - 1]
         if info is None or not info.readable:
@@ -635,10 +624,6 @@ class AppState:
             return False
         self.sim.refresh()
         self._apply_session(session)
-        # Loading is a restart as far as everything that remembers a body
-        # goes: the report names bodies that no longer exist, the effects are
-        # someone else's impacts, and a tool's target id could collide with
-        # a loaded id by accident.
         self.explain.clear()
         self.explain_rect = None
         self.effects.clear()
@@ -655,7 +640,7 @@ class AppState:
         d = self.dialog
         if d is None or self.store is None:
             return
-        if not d.slots:              # the start dialog has no slots to index
+        if not d.slots:
             return
         info = d.slots[slot - 1]
         if info is None or not info.readable:
@@ -690,9 +675,6 @@ class AppState:
         try:
             self.store.rename(slot, name[:NAME_MAX])
         except (OSError, ValueError):
-            # The file it was renaming could have vanished, or the read that
-            # rename() does internally could now fail -- re-list so the row
-            # reflects that instead of staying "readable" and stale.
             d.slots = self.store.list()
             return
         d.slots = self.store.list()
@@ -714,10 +696,6 @@ class AppState:
             when = datetime.fromisoformat(info.saved_at).strftime("%a %d %b %H:%M")
         except (TypeError, ValueError):
             when = info.saved_at
-        # A hand-edited save can put anything in these two fields -- SlotStore
-        # only checks that "summary" is a dict, not what is inside it -- so a
-        # bad value falls back to "?" rather than crashing ui.build the
-        # moment the dialog opens.
         try:
             year_text = "%.1f" % (float(summary.get("days", 0.0)) / units.DAYS_PER_YEAR)
         except (TypeError, ValueError):

@@ -85,8 +85,6 @@ class Integrator:
         np.multiply(dx, dx, out=r2)
         np.multiply(dy, dy, out=tmp)
         r2 += tmp
-        # The minimum pair time, from the *unsoftened* r^2, exactly as
-        # dynamical_time computes it: t^2 = r^3 / (G (m_i + m_j)).
         if n >= 2:
             np.sqrt(r2, out=tmp)
             np.power(tmp, 3, out=tmp)
@@ -146,8 +144,6 @@ class Integrator:
         wanted = int(np.ceil(np.log2(DT_BASE / target))) if target < DT_BASE else 0
         wanted = int(np.clip(wanted, 0, MAX_K))
         if wanted > self.k:
-            # Never rate-limited: a step longer than the pair's dynamical
-            # time lets it leap through itself (see the module docstring).
             self.k = wanted
         elif wanted < self.k:
             self.k = max(wanted, self.k - allow_jump)

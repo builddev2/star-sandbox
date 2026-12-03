@@ -179,8 +179,6 @@ class UiLayer:
         self._modal_is_help = False
 
         if state.dialog is not None:
-            # A dialog is the only thing on screen: nothing else is built, so
-            # nothing else can be clicked, and the layout test checks only it.
             self._build_dialog(state, m)
             return self.controls
 
@@ -255,11 +253,6 @@ class UiLayer:
         slot offers, and a dim line saying what is in it."""
         d = state.dialog
         loading = d.kind == DIALOG_LOAD
-        # ``store.writable()`` creates the saves directory if it can, so it
-        # is called once, in ``AppState.open_saves()``, and cached on the
-        # dialog as ``can_save`` -- not here, every frame the dialog is up,
-        # or the start menu's Load list (no Save button, ``can_save`` stays
-        # False) would create the folder just by being opened.
         can_save = d.can_save
         char = m.font.width("X")
         row_h = m.btn_h + m.line + m.gap
@@ -724,8 +717,6 @@ class UiLayer:
                 return True
             state.cancel_quit()
             if state.dialog is not None:
-                # Off every button while a dialog is up: an answer of "no" to
-                # a waiting Overwrite?, and never a pan of the world behind.
                 state.disarm()
                 self._press_on_ui = True
                 return True

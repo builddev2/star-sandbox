@@ -297,10 +297,6 @@ def sphere(px, lit_angle, tones, style, seed, atmosphere=None):
         lx, ly = math.cos(lit_angle), -math.sin(lit_angle)
         side = 0.35 + 0.65 * np.clip((u * lx + v * ly) * 0.5 + 0.5, 0, 1)
         halo = halo * side
-        # Blend toward the atmosphere colour by the halo's weight wherever
-        # the disc's own coverage is below 1, so a pixel with no disc
-        # coverage at all (alpha == 0) comes out exactly atm, not the
-        # leftover (and possibly near-black) rgb computed above.
         denom = np.maximum(np.maximum(alpha, halo), 1e-6)
         w = (halo / denom) * (alpha < 1)
         rgb = rgb + (atm[None, None, :] - rgb) * w[..., None]

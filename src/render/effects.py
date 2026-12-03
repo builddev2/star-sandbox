@@ -136,12 +136,6 @@ class EffectField:
 
         pos = event.pos
         tones = event.tones
-        # event.vel is a physics quantity in AU/day; every particle velocity
-        # below is instead a purpose-built AU-per-real-second visual speed,
-        # exactly so that no particle's screen motion depends on how fast the
-        # bodies happened to be moving in simulated time (see module
-        # docstring). Only its *direction* is worth keeping, for the flare's
-        # orientation.
         no_drift = np.zeros(2)
 
         if event.outcome == "swallow":

@@ -102,9 +102,6 @@ def snapshot(world):
         density = (units.density_from_mass_radius(mass, radius)
                    if radius > 0.0 else 0.0)
 
-        # A radiator's temperature is set by its own physics, not by what falls
-        # on it, so equilibrium_temperatures is the wrong number for a star or
-        # a hole.  pinned_temperature is the one function that knows which.
         pinned = thermal.pinned_temperature(world, i)
         eq = float(equilibrium[i]) if pinned is None else float(pinned)
 
@@ -195,12 +192,7 @@ ROW_SPECS = (
     ("mass", "Mass", "mass"),
     ("radius", "Radius", "length"),
     ("density", "Density", "density"),
-    # Source resolved per body by _temperature_attribute: the edited body's own
-    # instantaneous temperature, everyone else's equilibrium.
     ("eq_temperature", "Temp", "temperature"),
-    # A hole's two dials.  set_spin and set_disk move nothing else in the
-    # record, so without these a spin edit diffs to nothing and the panel
-    # stays silent on the one body it has the most to say about.
     ("spin", "Spin", "plain"),
     ("disk", "Feeding", "plain"),
     ("period", "One lap", "period"),
@@ -290,8 +282,6 @@ def diff(before, after, edited_id, field, max_ripple=MAX_RIPPLE, noise=NOISE):
     different buckets and the tie-break never applies.
     """
     if edited_id not in before.bodies or edited_id not in after.bodies:
-        # Deleted, or merged away, between the baseline and the settle.  Saying
-        # nothing beats reporting on a body that is gone.
         return None
 
     edited = _change_for(before, after, edited_id, noise, is_edited=True)
@@ -400,10 +390,6 @@ def _scaled(name, quantity, was, now):
 #   role       "attractor" when at least one rippled body orbits the edited one,
 #              "self" otherwise.  A mixed ripple counts as "attractor", because
 #              that is the case carrying the lesson.
-#
-# ``{name}`` is the edited body.  Lookup falls back from the most specific key
-# to the least, and ``test_no_edit_falls_through_to_silence`` asserts that no
-# combination reaches the end without a line.
 
 WHY = {
     ("mass", "up", "attractor"):
@@ -508,8 +494,6 @@ def _temperature_consequences(was, now, material_key, vapour_k):
         lines.append("Below %d K water freezes solid." % WATER_FREEZES_K)
     if was.temperature < vapour_k <= now.temperature:
         lines.append("Past %d K, the surface itself boils away." % vapour_k)
-    # Always, on every temperature edit: this is the lesson set_temperature's
-    # own docstring names, and nothing on screen has ever said it.
     lines.append(
         "Sunlight decides where it settles, and it is already sliding back "
         "toward %d K." % round(now.eq_temperature))
@@ -559,8 +543,6 @@ def why_lines(before, after, edited_id, field, changes, material_key="",
 # Two lines each: the relationship, then the same thing with his numbers in it.
 # The audience is eight and ahead of his age in maths, and a relationship with
 # nothing substituted into it is a thing to be told rather than a thing to
-# check.  The substituted line must *evaluate* to the figure the rows above it
-# show -- see test_the_period_formula_evaluates_to_the_number_beside_it.
 
 
 @dataclass(frozen=True)
@@ -603,9 +585,6 @@ def _density_formula(state):
 
 def _horizon_formula(state):
     suns = _plain_number(state.mass)
-    # "1.00" reads as one Sun same as "1" does -- the singular/plural choice
-    # follows what is actually displayed, not the underlying float, or a mass
-    # of 1.004 (displayed "1.00") would read "1.00 Suns".
     singular = suns.rstrip("0").rstrip(".") == "1"
     return Formula(
         general="r = 2 G M / c^2",
@@ -638,8 +617,6 @@ def formulas(before, after, edited_id, field, changes):
     if field == "temp":
         out.append(_temperature_formula(edited))
 
-    # Never nothing: a "Show the maths" button that reveals an empty box is
-    # worse than no button, and ui.py only draws it when maths is non-empty.
     if not out:
         out.append(_density_formula(edited))
     return tuple(out)

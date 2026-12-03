@@ -250,8 +250,7 @@ def test_an_empty_tooltip_draws_nothing(font):
 def test_the_lock_and_unlock_icons_read_as_a_pair_at_button_size():
     """These two are the whole readout on the padlock button, and they have to
     work at the size the +/- glyphs already draw at -- eight pixels, at the
-    coarsest grid in the smallest window.  Which is also why neither is drawn
-    with an arc: pygame renders nothing at all for an arc in a box this small.
+    coarsest grid in the smallest window.
     """
     from src.render import widgets
     drawn = {}
@@ -336,3 +335,33 @@ def test_the_save_icon_draws_something(font):
     surface.fill(palette.SPACE)
     widgets.draw_icon(surface, "save", pygame.Rect(2, 2, 20, 20), palette.TEXT)
     assert _ink(surface) > 20
+
+
+#: Colour literals outside palette.py that are not part of any control: the
+#: half-transparent black veil ``ui.py`` lays over the world under a dialog
+#: or the help.
+_NOT_A_CONTROL_COLOUR = {("src/app/ui.py", (0, 0, 0, 128))}
+
+
+def test_interface_colours_come_from_palette():
+    """Every button and panel is drawn from ``palette``'s named fills and
+    edges, so a new control cannot invent a colour of its own and drift away
+    from the rest of the interface.  Any RGB(A) literal in the files that draw
+    the interface breaks that."""
+    import ast
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    found = []
+    for name in ("src/render/widgets.py", "src/render/hud.py", "src/app/ui.py"):
+        tree = ast.parse((root / name).read_text(), filename=name)
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Tuple) and len(node.elts) in (3, 4)
+                    and all(isinstance(e, ast.Constant) and type(e.value) is int
+                            for e in node.elts)):
+                value = tuple(e.value for e in node.elts)
+                if (name, value) not in _NOT_A_CONTROL_COLOUR:
+                    found.append("%s:%d %r" % (name, node.lineno, value))
+    assert not found, (
+        "colour literal(s) in the interface code: %s -- interface colours live in "
+        "src/render/palette.py, so a control cannot drift from the rest of the "
+        "interface; add a named constant there and use it" % ", ".join(found))

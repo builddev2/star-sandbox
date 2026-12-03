@@ -206,6 +206,33 @@ def test_a_bad_session_value_is_refused(field, value):
         save.from_data(data, World())
 
 
+@pytest.mark.parametrize("where, field, value, refusal", [
+    ("body", "radius", True, "not a number"),
+    ("body", "temperature", False, "not a number"),
+    ("body", "mass", True, "not a number"),
+    ("body", "rings", 1, "not true or false"),
+    ("session", "show_trails", 0, "not true or false"),
+])
+def test_a_bool_is_not_a_number_and_a_number_is_not_a_bool(where, field, value,
+                                                           refusal):
+    """Python's bool is an int, so an isinstance check alone takes True as
+    1.0 and 1 as true.  Checked by the reason given, so a refusal for some
+    other cause (a mass band, a range) cannot pass for this one."""
+    data = copy.deepcopy(SOURCES[0])
+    (_earth(data) if where == "body" else data["session"])[field] = value
+    try:
+        save.from_data(data, scenarios.solar_system())
+        got = "it loaded"
+    except save.SaveFormatError as exc:
+        got = str(exc)
+    assert refusal in got, (
+        "%s %s=%r: expected a refusal saying %r, got %r. save.from_data must "
+        "type-check every value: a bool is not accepted as a number (_real "
+        "rejects bool before int/float) and a number is not accepted as a bool "
+        "(_flag wants a real bool), or a hand-edited save loads as something "
+        "nobody wrote" % (where, field, value, refusal, got))
+
+
 def test_a_nan_world_time_is_refused():
     data = copy.deepcopy(SOURCES[0])
     data["world"]["time"] = math.nan

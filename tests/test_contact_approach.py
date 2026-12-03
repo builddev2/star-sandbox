@@ -124,7 +124,11 @@ def test_a_pair_aimed_well_inside_a_graze_never_grazes(pair, gap, aim, speed, an
 
     event = _first_contact(world)
     assert event is not None, "a pair aimed at each other must collide"
-    assert event.outcome != collisions.GRAZE
+    assert event.outcome != collisions.GRAZE, (
+        "a pair aimed %.2f sums-of-radii off centre grazed: Collision.b must be the "
+        "perpendicular offset |r0 x d| / |d| of the relative path, not the "
+        "closest approach clipped to the step, which for a pair still closing "
+        "at the end of the step is just the contact distance (b ~ 1)" % aim)
 
 
 def test_two_earths_falling_together_from_rest_merge():
@@ -136,7 +140,10 @@ def test_two_earths_falling_together_from_rest_merge():
     b = world.add("B", rock, units.EARTH_MASS, r, np.array([4.0 * r, 0.0]), np.zeros(2))
     event = _first_contact(world)
     assert event is not None
-    assert event.outcome == collisions.ACCRETE
+    assert event.outcome == collisions.ACCRETE, (
+        "two Earths falling together from rest came out %s: a fall from rest is "
+        "head-on (b = 0), so Collision.b must be the perpendicular offset of the "
+        "relative path, never the clipped closest approach" % event.outcome)
     # One body now, whatever crater's worth of ejecta it threw off.
     survivors = [world.index_of(body.id) is not None for body in (a, b)]
     assert survivors.count(True) == 1

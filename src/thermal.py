@@ -100,8 +100,6 @@ def equilibrium_temperatures(world):
     if flux_sum is None:
         delta = pos[:, None, :] - pos[None, :, :]
         dist2 = np.einsum("ijk,ijk->ij", delta, delta)
-        # A body does not warm itself, and two bodies at the same point would
-        # divide by zero rather than reach an infinite temperature.
         np.fill_diagonal(dist2, np.inf)
         dist2 = np.where(dist2 > 0.0, dist2, np.inf)
         flux_sum = ((temps ** 4 * radius ** 2)[None, :] / dist2).sum(axis=1)

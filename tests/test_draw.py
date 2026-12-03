@@ -424,3 +424,112 @@ def test_trails_are_antialiased(parts):
                for y in range(surface.get_height())}
     colours.discard(palette.SPACE)
     assert len(colours) > 8, "a flat aliased line gives at most the 8 fade-chunk colours"
+
+
+def _craft_pixels(height, fill=(0, 0, 0), real_size=False):
+    """Every pixel around the craft, drawn over ``fill`` at buffer ``height``."""
+    from src.render.camera import Camera
+    from src.render.draw import ViewSettings, WorldRenderer
+    from src.render.pixelfont import PixelFont
+    from src.render.sprites import SpriteCache
+    from src.sim import Simulation
+
+    world = _craft_world()
+    width = int(height * 16 / 9)
+    camera = Camera(width, height, au_across=4.0)
+    surface = pygame.Surface((width, height))
+    surface.fill(fill)
+    view = ViewSettings(show_trails=False, show_labels=False, real_size=real_size)
+    WorldRenderer(SpriteCache(), PixelFont(12)).draw(
+        surface, Simulation(world=world), camera, view)
+    craft_x, craft_y = camera.world_to_screen(world.pos[1])
+    box = pygame.Rect(int(craft_x) - 60, int(craft_y) - 60, 120, 120)
+    box = box.clip(surface.get_rect())
+    return [surface.get_at((x, y))[:3]
+            for x in range(box.left, box.right)
+            for y in range(box.top, box.bottom)]
+
+
+def test_real_size_mode_draws_the_craft_at_true_size():
+    from src.render import scale
+    height = 1080
+    floored = sum(1 for c in _craft_pixels(height) if c != (0, 0, 0))
+    real = sum(1 for c in _craft_pixels(height, real_size=True) if c != (0, 0, 0))
+    floor_px = scale.craft_floor_px(height)
+    assert floored > floor_px ** 2, \
+        "the craft floor no longer shows outside real-size mode (%d px)" % floored
+    assert real <= 9, (
+        "real-size mode still drew the craft at its render floor (%d px lit, "
+        "floor %.0f px): real-size mode exists so every body collapses to a dot "
+        "at once, so draw.py must apply scale.craft_floor_px only when "
+        "view.real_size is False" % (real, floor_px))
+
+
+def test_a_craft_is_not_drawn_additively():
+    fill = (200, 200, 200)
+    pixels = _craft_pixels(720, fill=fill)
+    darkest = min(pixels, key=sum)
+    assert max(darkest) < 150, (
+        "nothing in the craft is darker than the %r it was drawn over (darkest %r): "
+        "the craft was blitted with BLEND_ADD, which can only brighten and so "
+        "cannot draw its black thermal tiles; blit it normally, as the black "
+        "hole is" % (fill, darkest))
+
+
+def test_a_body_bigger_than_the_screen_is_a_circle_not_a_sprite(parts):
+    """Past MAX_SPRITE_HEIGHTS screens a body is a plain filled circle: no
+    sprite adds detail at that size, and allocating one zoomed all the way in
+    is an outright crash.  Checked at twice the screen height, where a sprite
+    would still be affordable, so breaking the rule fails here instead of
+    exhausting memory."""
+    from src import edits, materials, units
+    from src.body import KIND_STAR
+    from src.render import palette
+    from src.render.draw import MAX_SPRITE_HEIGHTS
+    from src.sim import Simulation
+    from src.world import World
+
+    surface, camera, view = parts["surface"], parts["camera"], parts["view"]
+    renderer = parts["renderer"]
+    height = surface.get_height()
+    view.show_trails = view.show_labels = False
+    camera.centre[:] = 0.0
+    assert 2.0 > MAX_SPRITE_HEIGHTS
+
+    planet = World()
+    planet.add("Big", materials.get("rock"), units.EARTH_MASS,
+               units.EARTH_RADIUS, np.zeros(2), np.zeros(2))
+    camera.log_zoom = math.log(2.0 * height / units.EARTH_RADIUS)
+    renderer.cache.clear()
+    surface.fill(palette.SPACE)
+    renderer.draw(surface, Simulation(world=planet), camera, view)
+    assert len(renderer.cache) == 0, (
+        "a body two screens tall allocated a sprite: draw.py must take the "
+        "plain-circle branch above MAX_SPRITE_HEIGHTS screens, because the "
+        "sprite adds nothing there and zoomed in it cannot be allocated")
+
+    hole = World()
+    hole.add("Hole", materials.get("hydrogen"), 10.0, units.SUN_RADIUS,
+             np.zeros(2), np.zeros(2), kind=KIND_STAR)
+    edits.collapse(hole, 0)
+    camera.log_zoom = math.log(2.0 * height / float(hole.radius[0]))
+    surface.fill(palette.SPACE)
+    renderer.draw(surface, Simulation(world=hole), camera, view)
+    centre = surface.get_at((surface.get_width() // 2, height // 2))[:3]
+    assert centre == (0, 0, 0), (
+        "a black hole bigger than the screen drew in %r: up close a hole fills "
+        "the view with its own shadow, so its plain circle must be black, not "
+        "a material tone" % (centre,))
+
+
+def test_the_haze_alone_stays_below_the_star_threshold():
+    """``_stars`` counts a pixel brighter than 60 as a star.  The Milky Way
+    haze must never reach that on its own, whatever band the seed picks, or
+    every star-count test in this file silently counts haze."""
+    from src.render.starfield import Starfield
+    for seed in range(8):
+        sky = pygame.surfarray.array3d(Starfield(160, 90, count=0, seed=seed).sky)
+        assert int(sky.max()) <= 60, (
+            "the Milky Way haze alone reaches %d (seed %d), past the star-pixel "
+            "threshold of 60 that _stars uses: lower starfield.HAZE_BRIGHTNESS, "
+            "or the star-count tests count haze as stars" % (sky.max(), seed))

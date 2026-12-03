@@ -76,9 +76,6 @@ class World:
         self._next_id += 1
         self.bodies.append(body)
         self._by_id[body.id] = i
-        # The one owner of kind: ``kind`` is a request the mass band can
-        # overrule (a 0.3 M_sun "fragment" is a star), and a star or a hole
-        # starts at its pinned temperature whatever ``temperature`` says.
         kinds.assign(self, i)
         return body
 

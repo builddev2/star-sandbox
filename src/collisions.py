@@ -61,7 +61,7 @@ class ImpactEvent:
     pos: tuple            # (x, y) AU, where the impact happened
     vel: tuple            # (vx, vy) AU/day, relative velocity at impact
     energy: float          # sim units, kinetic energy at contact
-    outcome: str            # ACCRETE, GRAZE, DISRUPT, "tidal", or "vaporise"
+    outcome: str
     target_radius: float
     projectile_radius: float
     tones: tuple            # (dark, mid, light) RGB, the target's material
@@ -137,8 +137,6 @@ def find_collisions(world, prev_pos):
         if (ba.event_id and ba.event_id == bb.event_id
                 and now < ba.no_collide_until):
             continue
-        # A black hole is always the target, whatever the masses say: a light
-        # hole striking a heavy star would otherwise be absorbed *by the star*.
         a_hole = ba.kind == KIND_BLACK_HOLE
         b_hole = bb.kind == KIND_BLACK_HOLE
         if a_hole != b_hole:
@@ -150,17 +148,7 @@ def find_collisions(world, prev_pos):
         sep = float(radii[big] + radii[small])
         v_esc = math.sqrt(2.0 * units.G * float(mass[big] + mass[small]) / sep) \
             if sep > 0.0 else 0.0
-        # A horizon is essentially a point, so sep collapses and the mutual
-        # escape velocity runs away -- and impact_energy with it, squared.
         v_impact = min(math.hypot(v_rel, v_esc), units.C)
-        # The impact parameter is the perpendicular distance from the
-        # target's centre to the line the pair moved along, |r0 x d| / |d|.
-        # For a pass whose closest approach falls inside the step it equals
-        # that closest approach; for one still closing at the end of the step
-        # -- every slow approach -- the clipped closest approach is just the
-        # contact distance, and would call a dead-centre fall a graze.  No
-        # relative motion at all means nothing but gravity acts, and gravity
-        # pulls along the line of centres: head-on.
         dd_ab = float(dd[h])
         if dd_ab > 0.0:
             rx, ry = r0[h]
@@ -237,7 +225,6 @@ def classify(world, c):
     accretion or disruption, decided by the specific impact energy against
     the target's own disruption threshold.
     """
-    # Nothing comes back out of a horizon: no graze, no fragments, no ejecta.
     if (world.bodies[c.i].kind == KIND_BLACK_HOLE
             or world.bodies[c.j].kind == KIND_BLACK_HOLE):
         return ACCRETE
@@ -262,9 +249,6 @@ def merge(world, c):
     mi, mj = float(world.mass[i]), float(world.mass[j])
     total = mi + mj
 
-    # Both read before the pair is mutated: specific_impact_energy needs the
-    # positions and velocities as they were on arrival, and a merge past the
-    # collapse threshold replaces the survivor's material with SINGULARITY.
     heat = thermal.impact_heating(world.bodies[i].material,
                                   specific_impact_energy(world, c))
     mixed = (mi * float(world.temperature[i])
@@ -292,17 +276,10 @@ def merge(world, c):
     # is overwritten by its pinned value just below.
     world.temperature[i] = min(mixed + heat, units.MAX_TEMPERATURE_K)
 
-    # Kind follows the new mass: ignition, or -- past the pair-instability
-    # window -- direct collapse with no supernova, the same rule the mass
-    # scrub obeys; without it a merge is the one way to build a star heavier
-    # than nature allows.  Debris that grows big enough is a planet.  assign
-    # also pins a star's or hole's temperature (an ignited star used to keep
-    # the 300 K of the planets that made it) and resets contact_radius.
     grown = survivor.kind == KIND_DEBRIS and total >= units.EARTH_MASS * 0.01
     kinds.assign(world, i, KIND_PLANET if grown else None)
 
     world.remove(j)
-    # remove() swap-removes, so i may no longer be the survivor's row.
     return world.index_of(survivor.id)
 
 
@@ -387,8 +364,6 @@ class CollisionResolver:
         mi, mj = float(world.mass[i]), float(world.mass[j])
         ri, rj = float(world.radius[i]), float(world.radius[j])
         total = mi + mj
-        # Read before the velocities change: a graze is still an impact, and
-        # both bodies keep a share of its heat.
         q_r = specific_impact_energy(world, c)
         momentum = mi * world.vel[i] + mj * world.vel[j]
 
@@ -409,7 +384,6 @@ class CollisionResolver:
         world.mass[i], world.mass[j] = new_mi, new_mj
         world.radius[i] = units.radius_from_mass_density(new_mi, di)
         world.radius[j] = units.radius_from_mass_density(new_mj, dj)
-        # contact_radius is reset by kinds.assign at the end.
 
         # Solved directly rather than corrected after the fact: this is the
         # unique (vel_i, vel_j) pair whose difference is new_dv and whose
@@ -417,8 +391,6 @@ class CollisionResolver:
         world.vel[i] = (momentum - new_mj * new_dv) / total
         world.vel[j] = world.vel[i] + new_dv
 
-        # Nudge the smaller body clear along the same line so the pair does
-        # not still read as touching next frame.
         sep = float(world.radius[i] + world.radius[j])
         world.pos[j] = world.pos[i] + normal * (1.01 * sep)
 
@@ -435,9 +407,6 @@ class CollisionResolver:
             heat = thermal.impact_heating(world.bodies[k].material, q_r)
             world.temperature[k] = min(float(world.temperature[k]) + heat,
                                        units.MAX_TEMPERATURE_K)
-            # Mass moved between the pair: a planet tipped past the line
-            # ignites, a star keeps its pinned temperature, and a hole's
-            # radius stays its horizon.
             kinds.assign(world, k)
 
         return i, j
@@ -456,15 +425,13 @@ class CollisionResolver:
         q_star = threshold_of_target(world, c)
         q_ratio = q_r / q_star if q_star > 0.0 else 0.0
 
-        # The impact direction, before the pair becomes one body and it is
-        # lost: ejecta is thrown back out the way the impactor came in.
         approach = world.pos[j] - world.pos[i]
         dist = float(np.hypot(approach[0], approach[1]))
         direction = approach / dist if dist > 0.0 else np.array([1.0, 0.0])
 
         idx = merge(world, c)
         if world.bodies[idx].kind == KIND_BLACK_HOLE:
-            return idx          # a horizon excavates no crater
+            return idx
         room = world.capacity - world.n
         if q_ratio < EJECTA_MIN_RATIO or room < MIN_FRAGMENTS:
             return idx
@@ -501,7 +468,6 @@ class CollisionResolver:
         world.mass[idx] = remaining
         world.radius[idx] = units.radius_from_mass_density(remaining, density)
         world.vel[idx] = (total * survivor_vel - ejecta_momentum) / remaining
-        # What was lost may take a star back out of the band.
         kinds.assign(world, idx)
 
         material = world.bodies[idx].material
@@ -514,8 +480,6 @@ class CollisionResolver:
                 "Ejecta", material, mass,
                 units.radius_from_mass_density(mass, density),
                 positions[k], velocities[k],
-                # A request: World.add's kinds.assign makes a fragment of
-                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=float(world.temperature[idx]),
             )
@@ -541,7 +505,6 @@ class CollisionResolver:
         density = units.density_from_mass_radius(mass, r)
         material = world.bodies[i].material
         pos_i, vel_i = world.pos[i].copy(), world.vel[i].copy()
-        # Captured before world.remove(i) below takes the row away.
         parent_temperature = float(world.temperature[i])
 
         room = world.capacity - (world.n - 1)
@@ -573,8 +536,6 @@ class CollisionResolver:
                 "Debris", material, frag_mass,
                 units.radius_from_mass_density(frag_mass, density),
                 positions[m], velocities[m],
-                # A request: World.add's kinds.assign makes a fragment of
-                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=parent_temperature,
             )
@@ -617,8 +578,6 @@ class CollisionResolver:
 
         parent = world.bodies[i]
         material = parent.material
-        # Read before world.remove_many([i, j]) below: the fragments carry the
-        # pair's mixed heat plus what the impact put in.
         fragment_temperature = min(
             (mi * float(world.temperature[i]) + mj * float(world.temperature[j])) / total
             + thermal.impact_heating(material, q_r),
@@ -673,8 +632,6 @@ class CollisionResolver:
                 "Fragment", material, mass,
                 units.radius_from_mass_density(mass, density),
                 positions[k], velocities[k],
-                # A request: World.add's kinds.assign makes a fragment of
-                # stellar mass a star (or past 150 M_sun, a hole).
                 kind=KIND_DEBRIS, seed=int(self.rng.integers(0, 1 << 30)),
                 temperature=fragment_temperature,
             )

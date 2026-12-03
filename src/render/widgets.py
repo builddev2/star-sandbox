@@ -565,12 +565,6 @@ def draw_icon(surface, name, rect, colour):
         pygame.draw.line(surface, colour, (cx - r, cy - r), (cx + r, cy + r), 1)
         pygame.draw.line(surface, colour, (cx - r, cy + r), (cx + r, cy - r), 1)
     elif name in ("lock", "unlock"):
-        # A padlock: a body with a keyhole, and a shackle above it.  Drawn from
-        # straight lines rather than an arc because an arc inside a box this
-        # small renders nothing at all, and this button is eleven pixels square
-        # at the coarsest grid.  The two states differ by where the shackle
-        # sits -- seated in the body, or lifted and slid off to one side -- so
-        # they read as one object in two states rather than two glyphs.
         body_box = pygame.Rect(0, 0, max(5, 2 * r - 1), max(4, r + 1))
         body_box.centerx = cx
         body_box.bottom = min(rect.bottom - 1, cy + r)

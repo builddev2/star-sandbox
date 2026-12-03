@@ -59,17 +59,48 @@ def test_choose_k_refines_at_once_and_coarsens_one_notch_at_a_time():
     integrator = Integrator(world.capacity)
     integrator.refresh(world)
     fine = integrator.choose_k(world)
-    assert fine > 3 + 1, "the moons must want more than one notch finer"
+    assert fine > 3 + 1, (
+        "choose_k reached only k=%d in one call: refinement must jump straight to "
+        "the level the tightest pair needs (never rate-limited), or a step longer "
+        "than its dynamical time lets the pair leap through itself" % fine)
     assert integrator.choose_k(world) == fine, "the first call already reached the level the moons want"
 
     planets = scenarios.solar_system(moons=False)
     previous = fine
     for _ in range(20):
         k = integrator.choose_k(planets)
-        assert previous - 1 <= k <= previous
+        assert previous - 1 <= k <= previous, (
+            "choose_k coarsened from %d to %d: coarsening moves one notch per call "
+            "so the level cannot chatter" % (previous, k))
         previous = k
     assert previous < fine - 1, "the planets alone must want a coarser step"
     assert integrator.choose_k(planets) == previous, "and it settles there"
+
+
+def test_cached_dynamical_time_matches_a_fresh_computation():
+    """accelerations() caches the minimum pair t^2 so dynamical_time need not
+    rebuild the r^2 matrix; the cached value must be the one dynamical_time
+    would compute (unsoftened r^2), and a cache from other positions must be
+    ignored."""
+    world = scenarios.solar_system(moons=True)
+    integrator = Integrator(world.capacity)
+    integrator.refresh(world)
+    assert integrator._t2_cache is not None, "test setup: refresh must fill the cache"
+    cached = integrator.dynamical_time(world)
+    fresh = Integrator(world.capacity).dynamical_time(world)
+    assert cached == pytest.approx(fresh, rel=1e-12), (
+        "cached dynamical time %.9g != recomputed %.9g: accelerations() must "
+        "cache t^2 = r^3 / (G (m_i + m_j)) from the unsoftened r^2, exactly as "
+        "dynamical_time computes it" % (cached, fresh))
+
+    tightest = int(np.argmin(world.mass[:world.n]))
+    world.pos[tightest] = world.pos[0] + np.array([0.0, 1e-3])
+    moved = integrator.dynamical_time(world)
+    fresh = Integrator(world.capacity).dynamical_time(world)
+    assert moved == pytest.approx(fresh, rel=1e-12), (
+        "dynamical time %.9g after a body moved, recomputed %.9g: dynamical_time "
+        "must validate the cache by value (positions and masses) and never "
+        "trust one built from other positions" % (moved, fresh))
 
 
 def test_timestep_is_always_a_power_of_two_fraction():

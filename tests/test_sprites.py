@@ -459,3 +459,19 @@ def test_the_craft_is_supersampled_but_keeps_its_hull_colours(cache):
             for y in range(sprite.get_height()) if sprite.get_at((x, y))[3] > 200}
     assert _CRAFT_HULL in seen
     assert _CRAFT_TILE in seen
+
+
+def test_the_craft_canvas_holds_every_outline_vertex():
+    """The shuttle is drawn on a canvas sized from its body length before it
+    is rotated.  If the margin is smaller than the farthest outline vertex,
+    the wing tips are silently clipped off -- which shows up as paint on the
+    canvas's outermost row or column."""
+    import numpy as np
+    from src.render.sprites import CRAFT_DETAIL_PX, _make_craft
+    for px in range(CRAFT_DETAIL_PX, 240, 3):
+        alpha = pygame.surfarray.array_alpha(_make_craft(px, 0.0))
+        border = np.concatenate([alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1]])
+        assert not border.any(), (
+            "the craft outline at px=%d reaches the edge of its %dx%d canvas and "
+            "is clipped: grow the margin in sprites._make_craft so it covers the "
+            "farthest outline vertex at every size" % ((px,) + alpha.shape))
