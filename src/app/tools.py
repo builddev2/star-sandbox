@@ -20,7 +20,7 @@ import pygame
 from .. import edits, maneuver, materials, measure, orbits, units
 from ..body import (DEFAULT_BLACK_HOLE_DISK, DEFAULT_BLACK_HOLE_SPIN,
                     KIND_BLACK_HOLE, KIND_CRAFT, KIND_PLANET, KIND_STAR)
-from ..render import hud, palette, widgets
+from ..render import clip, hud, palette, widgets
 from ..render.explain import wrap
 from ..render.widgets import Control
 
@@ -474,10 +474,8 @@ class LaunchTool(TargetLock, Tool):
                 mu, pos - world.pos[index], vel - world.vel[index], samples=160)
             if len(points) >= 2:
                 projected = camera.world_to_screen_array(points + world.pos[index])
-                np.clip(projected, -32000, 32000, out=projected)
                 colour = palette.AIM_GOOD if bound else palette.AIM_ESCAPE
-                pygame.draw.aalines(surface, colour, bool(bound),
-                                    projected.astype(int).tolist())
+                clip.draw_polyline(surface, colour, projected, bool(bound))
 
         speed = float(np.hypot(vel[0], vel[1]))
         label = "%.4g km/s" % units.to_kms(speed)
@@ -1518,9 +1516,7 @@ class FlyTool(TargetLock, DragPan, Tool):
         if len(points) < 2:
             return
         projected = camera.world_to_screen_array(points + origin)
-        np.clip(projected, -32000, 32000, out=projected)
-        pygame.draw.aalines(surface, colour, bool(bound),
-                            projected.astype(int).tolist())
+        clip.draw_polyline(surface, colour, projected, bool(bound))
 
     def _draw_node(self, surface, state, craft, index, attractor):
         """A handle where the burn happens, on the orbit it happens from."""
@@ -1531,12 +1527,16 @@ class FlyTool(TargetLock, DragPan, Tool):
         if found is None:
             return
         _mu, node_pos, _node_vel = found
-        nx, ny = state.camera.world_to_screen(
-            node_pos + state.sim.world.pos[attractor])
-        nx, ny = int(np.clip(nx, -32000, 32000)), int(np.clip(ny, -32000, 32000))
+        arm = 7
+        found = clip.point(
+            state.camera.world_to_screen(node_pos + state.sim.world.pos[attractor]),
+            clip.view(surface, pad=arm))
+        if found is None:
+            return
+        nx, ny = found
         pygame.draw.aacircle(surface, palette.SELECT, (nx, ny), 4, 1)
-        pygame.draw.aaline(surface, palette.SELECT, (nx - 7, ny), (nx + 7, ny))
-        pygame.draw.aaline(surface, palette.SELECT, (nx, ny - 7), (nx, ny + 7))
+        pygame.draw.aaline(surface, palette.SELECT, (nx - arm, ny), (nx + arm, ny))
+        pygame.draw.aaline(surface, palette.SELECT, (nx, ny - arm), (nx, ny + arm))
 
     def shortfall_ms(self, state):
         """How much delta-v the whole plan needs beyond the tank, in m/s.
@@ -1725,8 +1725,6 @@ class FlyTool(TargetLock, DragPan, Tool):
 
         origin = state.camera.world_to_screen(
             encounter["craft_pos"] + world.pos[encounter["attractor"]])
-        if not (-32000 < origin[0] < 32000 and -32000 < origin[1] < 32000):
-            return
 
         # One pixel scale for all three arrows, so the triangle actually closes.
         span = max(float(np.hypot(*v_craft)), 1e-12)
@@ -1735,15 +1733,13 @@ class FlyTool(TargetLock, DragPan, Tool):
         def arrow(vec, colour):
             end = (origin[0] + float(vec[0]) * pixels,
                    origin[1] - float(vec[1]) * pixels)
-            pygame.draw.aaline(surface, colour,
-                               (int(origin[0]), int(origin[1])),
-                               (int(np.clip(end[0], -32000, 32000)),
-                                int(np.clip(end[1], -32000, 32000))))
-            return end
+            return end, clip.draw_segment(surface, colour, origin, end)
 
         arrow(v_planet, palette.TEXT_DIM)
-        tip = arrow(v_craft, palette.ACCENT)
+        tip, tip_drawn = arrow(v_craft, palette.ACCENT)
         arrow(v_out, palette.AIM_GOOD)
+        if not tip_drawn:
+            return
 
         font.draw(surface, int(tip[0]) + 4, int(tip[1]),
                   "in  %s" % hud.format_speed(float(np.hypot(*v_craft))),
@@ -1909,10 +1905,8 @@ class MeasureTool(TargetLock, DragPan, Tool):
             pygame.draw.aacircle(surface, palette.SELECT, (int(tx), int(ty)),
                                  max(3, m.btn_h // 4), 1)
         if here is not None and there is not None and here != there:
-            ends = camera.world_to_screen_array(world.pos[[here, there]])
-            np.clip(ends, -32000, 32000, out=ends)
-            (ax, ay), (bx, by) = ends.astype(int).tolist()
-            pygame.draw.aaline(surface, palette.SELECT, (ax, ay), (bx, by))
+            a, b = camera.world_to_screen_array(world.pos[[here, there]])
+            clip.draw_segment(surface, palette.SELECT, a, b)
         x = widgets.overlay_x(m, state.show_body_list)
         panel = state.explain_rect
         y = m.content_top if panel is None else panel.bottom + m.gap
