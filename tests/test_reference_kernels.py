@@ -244,7 +244,13 @@ def test_dominant_attractor_matches_pairwise_reference(seed):
             want = _ref_dominant(w, i)
             assert orbits.dominant_attractor(w, i) == want
             non_trivial += want not in (None, heaviest)
-        assert orbits.dominant_attractors(w) == [_ref_dominant(w, i) for i in range(w.n)]
+        batch = orbits.dominant_attractors(w)
+        single = [orbits.dominant_attractor(w, i) for i in range(w.n)]
+        assert batch == single, (
+            "dominant_attractors gave %r but dominant_attractor(i) gives %r: the "
+            "batch's [i, j] entry must be candidate j seen from body i exactly as "
+            "dominant_attractor(i) sees it, on the numpy and compiled paths"
+            % (batch, single))
     assert non_trivial > 0
 
 
@@ -257,7 +263,16 @@ def test_dominant_attractor_edge_cases():
     w.add("c", rock, 1e-5, 1e-5, (0.0, 0.0), (0.0, 0.0))
     w.add("d", rock, 1e-4, 1e-5, (1.0, 0.0), (0.0, 0.0))
     for i in range(w.n):
-        assert orbits.dominant_attractor(w, i) == _ref_dominant(w, i)
+        try:
+            with np.errstate(all="raise"):
+                got = orbits.dominant_attractor(w, i)
+        except FloatingPointError as err:
+            raise AssertionError(
+                "dominant_attractor(%d) divided by a zero separation (%s): bodies "
+                "sitting on each other must have r set to inf before the "
+                "Hill/boundness maths, so no numpy warning reaches the log"
+                % (i, err)) from None
+        assert got == _ref_dominant(w, i)
     assert orbits.dominant_attractors(w) == [_ref_dominant(w, i) for i in range(w.n)]
 
 

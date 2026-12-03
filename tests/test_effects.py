@@ -77,13 +77,38 @@ def test_a_star_impact_spawns_a_flare_and_a_planet_impact_does_not():
     assert not any(p.kind == "flare" for p in field2.particles)
 
 
-def test_effects_drift_with_the_impact_velocity():
+def test_a_hole_eating_a_body_is_drawn_collapsing_inward_not_exploding():
+    """The real swallow path, end to end: collisions labels the event and
+    effects switches on that label.  An explosion has a flash and rings that
+    grow; a swallow has neither."""
+    from src import collisions, edits, materials, units
+    from src.body import KIND_STAR
+    from src.integrator import Integrator
     from src.render.effects import EffectField
-    # A large event.vel (AU/day, a physics quantity) must never leak into a
-    # particle's real-second screen velocity -- that was a real bug caught
-    # by this test: a flash inheriting event.vel directly as an AU-per-
-    # real-second drift shot clean off-screen within a single frame, even
-    # though a flash is supposed to mark a fixed point.
+    from src.world import World
+    w = World()
+    w.add("Sun", materials.get("hydrogen"), 1.0, units.SUN_RADIUS,
+          np.zeros(2), np.zeros(2), kind=KIND_STAR)
+    edits.collapse(w, 0)
+    w.add("Rock", materials.get("rock"), 1e-6, units.EARTH_RADIUS,
+          np.array([1e-6, 0.0]), np.zeros(2))
+    w.contact_radius[:w.n] = 1e-4
+    _, event = collisions.CollisionResolver(seed=1).resolve(
+        w, Integrator(w.capacity), w.pos.copy())
+    assert event is not None, "test setup: the rock must reach the horizon"
+    field = EffectField(seed=1)
+    field.spawn(event)
+    exploded = [p.kind for p in field.particles
+                if p.kind == "flash" or (p.kind == "ring" and p.r1 > p.r0)]
+    assert field.particles and not exploded, (
+        "an ImpactEvent from a black hole (outcome %r) was drawn as an explosion: "
+        "the hole path must label it collisions.SWALLOW and render/effects.py "
+        "must switch on that same value -- add any new outcome to both, never a "
+        "string only one side knows" % event.outcome)
+
+
+def test_a_flash_stays_put_however_fast_the_impact():
+    from src.render.effects import EffectField
     field = EffectField(seed=1)
     field.spawn(_event(pos=(0.0, 0.0), vel=(5.0, 0.0)))
     flash = next(p for p in field.particles if p.kind == "flash")
@@ -91,8 +116,6 @@ def test_effects_drift_with_the_impact_velocity():
     assert flash.pos[0] == pytest.approx(0.0, abs=1e-9), \
         "the flash must stay put regardless of the impact's physics velocity"
 
-    # A spark, by contrast, does move outward -- on its own purpose-built
-    # visual speed, not the physics one.
     spark = next(p for p in field.particles if p.kind == "spark")
     start = spark.pos.copy()
     field.update(0.2)
@@ -134,3 +157,33 @@ def test_a_flash_is_soft_not_a_hard_disc():
     field.draw(surface, _camera())
     colours = {surface.get_at((x, y))[:3] for x in range(280, 360) for y in range(160, 240)}
     assert len(colours) > 12, "a soft disc has a gradient; a hard one has two colours"
+
+
+@pytest.mark.parametrize("on_star", (False, True))
+@pytest.mark.parametrize("outcome", ["accrete", "swallow"])
+def test_no_particle_velocity_depends_on_the_impact_speed(outcome, on_star):
+    """The same impact at 0.01 and at 5 AU/day, heading the same way, must
+    spawn exactly the same particles: event.vel is a physics velocity in
+    simulated days, and particles live on real seconds."""
+    from dataclasses import replace
+    from src.render.effects import EffectField
+    fields = []
+    for speed in (0.01, 5.0):
+        field = EffectField(seed=1)
+        field.spawn(replace(_event(energy=1.0, on_star=on_star, vel=(speed, 0.0)),
+                            outcome=outcome))
+        fields.append(field.particles)
+    slow, fast = fields
+    assert [p.kind for p in slow] == [p.kind for p in fast], \
+        "the impact speed changed which particles spawn"
+    for a, b in zip(slow, fast):
+        assert np.array_equal(a.vel, b.vel) and np.array_equal(a.pos, b.pos), (
+            f"particle {a.kind!r} moves with the impact's physics velocity (AU/day): "
+            "effects run on wall-clock time, so a fast impact would throw it off-screen "
+            "in one frame and a gentle one would freeze it; give it a visual speed from "
+            "SPARK/PLUME_TRAVEL_RADII and use event.vel only for direction (the flare's arc)")
+    for p in slow:
+        if p.kind in ("flash", "ring", "flare"):
+            assert not np.any(p.vel), (
+                f"a {p.kind} drifts at {p.vel}: it marks the fixed point of impact "
+                "and must spawn with zero velocity")

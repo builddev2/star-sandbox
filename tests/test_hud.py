@@ -183,8 +183,9 @@ def _labelled(rows, label):
     return None
 
 
-def test_anything_that_orbits_something_reports_a_farthest_distance(state):
-    """Every body the inspector says orbits another must show how far it gets.
+def test_closest_and_farthest_always_appear_together(state):
+    """Every body the inspector says orbits another must show how close and
+    how far it gets.
 
     "Closest" without "Farthest" reads as a missing number rather than as an
     unbounded orbit, and there is no body in the scenario for which the pair
@@ -203,8 +204,13 @@ def test_anything_that_orbits_something_reports_a_farthest_distance(state):
             assert _labelled(rows, "Farthest") is None, body.name
             continue
         checked += 1
-        assert _labelled(rows, "Farthest") is not None, body.name
-    assert checked > 0
+        shown = {label: _labelled(rows, label) is not None
+                 for label in ("Closest", "Farthest")}
+        assert all(shown.values()), (
+            "%s's orbit readout shows %r: Closest and Farthest are a pair -- "
+            "whichever is missing reads as a number the readout failed to work "
+            "out, so hud._rows must always emit both rows" % (body.name, shown))
+    assert checked > 0, "no body in the scenario orbits anything"
 
 
 def test_an_escaping_body_still_says_how_far_it_goes(state):

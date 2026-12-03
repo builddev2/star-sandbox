@@ -459,3 +459,121 @@ def test_the_frame_loop_samples_the_orbit_timer(app):
     for _ in range(5):
         app.step_once()
     assert state.period_timer.swept != 0.0
+
+
+def test_a_resize_with_no_event_still_reaches_the_frame_loop(app):
+    """A maximise or a macOS tile can resize the window without an event we
+    listen for; the frame loop must notice on its own."""
+    app.step_once()
+    bigger = (app.ctx.window[0] + 120, app.ctx.window[1] + 80)
+    app.ctx._window.size = bigger
+    pygame.event.pump()
+    pygame.event.clear()                     # no WINDOWSIZECHANGED reaches handle_event
+    app.step_once()
+    assert app.ctx.window == bigger, (
+        "a resize with no event never reached the frame loop: App.step_once must "
+        "poll ctx.size_changed() every frame and adopt the new size, or a maximise "
+        "leaves the interface laid out for the old window")
+    assert (app.camera.width, app.camera.height) == (app.ctx.width, app.ctx.height), (
+        "the camera kept the old size after an eventless resize: step_once must "
+        "call state.on_resize after ctx.resize")
+    assert (app.stars.width, app.stars.height) == (app.ctx.width, app.ctx.height), (
+        "the starfield kept the old size after an eventless resize: step_once must "
+        "rebuild the render stack when the buffer changes")
+
+
+def test_the_contact_radius_is_refreshed_before_the_physics_runs(app, monkeypatch):
+    """What a throw can hit is what the eye can see, so this frame's sim.advance
+    must already see this frame's drawn contact radii, not last frame's."""
+    world = app.state.sim.world
+    world.contact_radius[:world.n] = world.radius[:world.n]     # stale: the true radii
+    seen = []
+    monkeypatch.setattr(app.state.sim, "advance",
+                        lambda days: seen.append(world.contact_radius[:world.n].copy()))
+    app.step_once()
+    refreshed = world.contact_radius[:world.n]
+    assert not np.allclose(refreshed, world.radius[:world.n]), \
+        "precondition: the drawn radii should differ from the true radii at this zoom"
+    assert np.array_equal(seen[0], refreshed), (
+        "sim.advance ran with last frame's contact_radius: App.step_once must refresh "
+        "world.contact_radius from the drawn radii before sim.advance, or collisions "
+        "use a size nobody sees")
+
+
+def test_impact_effects_age_on_real_seconds_at_every_time_scale(app, monkeypatch):
+    """An impact must look the same at one day a second and at ten years a
+    second: the frame loop ages particles by the frame's wall-clock seconds."""
+    from src.collisions import ACCRETE, ImpactEvent
+    state = app.state
+    class FiftyMsClock:
+        def tick(self, *_):
+            return 50
+    monkeypatch.setattr(app, "clock", FiftyMsClock())
+    monkeypatch.setattr(state.sim, "advance", lambda days: None)    # physics is not the point
+    for index in (0, state.time_index_max):
+        state.time_index = index
+        state.effects.clear()
+        state.effects.spawn(ImpactEvent(
+            pos=(0.0, 0.0), vel=(0.01, 0.0), energy=1e-8, outcome=ACCRETE,
+            target_radius=4.26e-5, projectile_radius=4.26e-7,
+            tones=((74, 51, 32), (176, 128, 80), (224, 180, 132)), on_star=False))
+        spawned = state.effects.count
+        app.step_once()
+        aged = sorted({round(p.age, 6) for p in state.effects.particles})
+        assert state.effects.count == spawned and aged == [0.05], (
+            "at time index %d, %d of %d impact particles survived a 50 ms frame, "
+            "aged %r s: App.step_once must pass state.effects.update the frame's "
+            "wall-clock seconds (frame_dt), not simulated days, or an impact looks "
+            "different at every time scale" % (index, state.effects.count, spawned, aged))
+
+
+def test_the_interface_is_built_from_the_state_about_to_be_shown(app, monkeypatch):
+    """A body destroyed during this frame's physics must not leave its
+    inspector buttons behind for next frame's clicks."""
+    state = app.state
+    world = state.sim.world
+    mars = next(b for b in world.bodies[:world.n] if b.name == "Mars")
+    state.select(mars.id)
+    app.step_once()
+    assert any(c.id == "body.delete" for c in app.ui.controls), \
+        "precondition: a selected body should have its inspector buttons"
+
+    def destroy_mars(days):
+        world.remove(world.index_of(mars.id))
+        state.sim.refresh()
+    monkeypatch.setattr(state.sim, "advance", destroy_mars)
+    app.step_once()
+    stale = sorted(c.id for c in app.ui.controls if c.id.startswith("body."))
+    assert stale == [], (
+        "ui.build ran before this frame's state changes, leaving %s for a body "
+        "that is gone: App.step_once must build the interface last, from the state "
+        "about to be shown, so next frame's clicks hit what is on screen" % stale)
+
+
+def test_the_explain_report_waits_the_same_wall_clock_quiet_at_every_time_scale(app, monkeypatch):
+    """SETTLE_MS is how long a child's hand rests, so the frame loop must settle
+    the burst on pygame ticks, never on simulated time."""
+    from src.app.state import SETTLE_MS
+    from src.app.tools import EditTool
+    state = app.state
+    clock = {"ms": 10_000}
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: clock["ms"])
+    state.select(next(b for b in state.sim.world.bodies if b.name == "Mars").id)
+    state.set_tool(EditTool)
+    for index in (0, state.time_index_max):
+        state.time_index = index
+        state.explain.clear()
+        clock["ms"] += 10_000
+        state.tool._scrub(state, 3)                    # notes on the patched ticks
+        clock["ms"] += SETTLE_MS - 1
+        app.step_once()
+        early = state.explain.report
+        clock["ms"] += 1
+        app.step_once()
+        assert early is None and state.explain.report is not None, (
+            "at time index %d the explain report %s after SETTLE_MS - 1 ms and %s "
+            "after SETTLE_MS ms of quiet: App.step_once must pass "
+            "state.explain.settle the wall-clock pygame ticks, not world.time, so "
+            "one burst gets one report at every time scale"
+            % (index, "was up" if early is not None else "was not up yet",
+               "was up" if state.explain.report is not None else "never appeared"))

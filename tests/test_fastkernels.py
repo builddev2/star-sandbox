@@ -81,7 +81,17 @@ def test_compiled_and_numpy_paths_agree(name):
         ev_n, w_n = _run(factory, chunks, days)
     finally:
         fastkernels.ACTIVE = True
-    assert ev_c == ev_n
+    twin = ("_jitkernels.advance inlines Integrator.choose_k and Integrator.step "
+            "(and every numba kernel has a numpy twin): keep the compiled copy "
+            "equivalent to the numpy code, change both together")
+    assert ev_c == ev_n, "%s: compiled events %r != numpy events %r. %s" % (
+        name, ev_c, ev_n, twin)
+    n = w_c.n
+    assert w_n.n == n, "%s: %d bodies compiled, %d numpy. %s" % (name, n, w_n.n, twin)
+    scale = max(1.0, float(np.max(np.abs(w_c.pos[:n]))))
+    drift = float(np.max(np.abs(w_c.pos[:n] - w_n.pos[:n])))
+    assert drift <= 1e-9 * scale, (
+        "%s: compiled and numpy positions differ by %.3g AU. %s" % (name, drift, twin))
     _close(w_c, w_n, 1e-9)
 
 
@@ -115,13 +125,13 @@ def test_compiled_black_hole_matches_numpy_positions():
 
 
 @compiled
-def test_warm_up_compiled_every_signature_the_physics_uses():
+def test_warm_up_compiled_every_signature_the_physics_uses(monkeypatch):
     """Warm-up must compile exactly what the call sites pass, or the first
     real call would compile again -- seconds, on the main thread."""
     from src import _jitkernels as jk
     for name in jk.KERNELS:
         assert len(getattr(jk, name).signatures) == 1, name
-    # Every call site, with the argument types the app produces.
+    reached = _record_kernel_calls(monkeypatch)
     _run(scenarios.black_hole, 50, 0.5)
     sim = Simulation(world=scenarios.solar_system())
     sim.advance(1, budget_s=1)             # int days must not add a signature
@@ -132,6 +142,12 @@ def test_warm_up_compiled_every_signature_the_physics_uses():
     sim.world.clamp_contact_radii(sim.world.radius[:sim.world.n] * 10)
     for name in jk.KERNELS:
         assert len(getattr(jk, name).signatures) == 1, (name, getattr(jk, name).signatures)
+    missed = sorted(_kernel_call_sites() - reached)
+    assert not missed, (
+        f"fastkernels.call site(s) {missed} never reached by this test, so nothing checks "
+        "that warm-up compiled the argument types they pass; a mismatch compiles a second "
+        "signature on the main thread at the first real call (seconds of freeze). Drive "
+        "each new call site here with the argument types the app produces")
 
 
 @compiled
@@ -356,12 +372,183 @@ def test_shutdown_mid_compile_stops_the_loader_and_installs_nothing(tmp_path):
     """Deterministic half of the exit guard: told to stop part-way through a
     cold compile, the loader finishes at most the kernel it is on, then
     stops without switching the compiled path on."""
+    from importlib.util import find_spec
+    if find_spec("numba") is None:
+        pytest.skip("numba not installed: the child has no loader to stop")
     e = dict(os.environ, NUMBA_CACHE_DIR=str(tmp_path / "numba"))
     e.pop("STARSANDBOX_NO_NUMBA", None)
     out = subprocess.run([sys.executable, "-c", _STOP_CHILD], cwd=ROOT, env=e,
                          capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-3000:]
     line = [ln for ln in out.stdout.splitlines() if ln.startswith("stop ")][-1].split()
-    if not fastkernels.ACTIVE:                # numba absent: nothing to stop
-        return
-    assert line[1:] == ["True", "loading", "False"], line
+    assert line[1:] == ["True", "loading", "False"], (
+        f"child printed {line}, wanted 'stop True loading False': told to stop part-way "
+        "through a cold compile, the loader must stop between kernels and leave the "
+        "compiled path off, or quitting mid-load can crash at interpreter exit")
+
+@pytest.fixture
+def loader_sandbox(monkeypatch):
+    """A private copy of the loader's module state, so a test can drive
+    ``_background``/``_load`` to any exit without touching the real kernels."""
+    import threading
+    for name in ("_done", "_go", "_stop"):
+        monkeypatch.setattr(fastkernels, name, threading.Event())
+    monkeypatch.setattr(fastkernels, "_kernels", {})
+    monkeypatch.setattr(fastkernels, "ACTIVE", False)
+    monkeypatch.setattr(fastkernels, "state", "loading")
+    monkeypatch.setattr(fastkernels, "load_seconds", None)
+    monkeypatch.setattr(fastkernels, "_cache_is_warm", lambda: True)
+    fastkernels._go.set()
+
+
+def _cache_check_dies():
+    raise RuntimeError("injected")
+
+
+@pytest.mark.parametrize("exit_path", ["stopped", "nothing_installed", "raised"])
+def test_a_loader_that_ends_early_still_releases_warm_up(loader_sandbox, monkeypatch,
+                                                         exit_path):
+    """Every way the loader thread can end -- told to stop before loading, a
+    load that returns having installed nothing, or an exception -- leaves
+    ``_done`` set, so ``warm_up()`` never waits on a thread that is gone."""
+    if exit_path == "stopped":
+        fastkernels._stop.set()
+    elif exit_path == "nothing_installed":
+        monkeypatch.setattr(fastkernels, "_load", lambda: None)
+    else:
+        monkeypatch.setattr(fastkernels, "_cache_is_warm", _cache_check_dies)
+    fastkernels._background()
+    assert fastkernels._done.is_set(), (
+        "fastkernels._background ended (%s) without setting _done: "
+        "warm_up() waits on _done and would hang on a dead loader. Set _done on "
+        "every exit path -- keep `_done.set()` in _background's `finally`." % exit_path)
+    assert not fastkernels.ACTIVE
+
+
+@pytest.mark.parametrize("exc", [KeyboardInterrupt, SystemExit, ImportError])
+def test_any_failure_inside_the_loader_switches_the_kernels_off(loader_sandbox,
+                                                                monkeypatch, exc):
+    """numba can surface a failure as anything, KeyboardInterrupt and
+    SystemExit included; the loader must fail closed, not let it out."""
+    import types
+
+    def warm(should_stop=None):
+        raise exc("injected")
+
+    fake = types.ModuleType("src._jitkernels")
+    fake.warm, fake.KERNELS = warm, ()
+    import src
+    monkeypatch.setitem(sys.modules, "src._jitkernels", fake)
+    monkeypatch.setattr(src, "_jitkernels", fake, raising=False)
+    try:
+        fastkernels._load()
+    except BaseException as escaped:
+        pytest.fail("%r escaped fastkernels._load: the loader must catch "
+                    "BaseException (numba failures of any kind), call fail() and "
+                    "leave the numpy path on -- an escape kills the loader thread "
+                    "or the caller of warm_up()" % escaped)
+    assert fastkernels.state == "failed" and not fastkernels.ACTIVE, (
+        "a %s inside _jitkernels.warm left state=%r ACTIVE=%r: any loader "
+        "failure must land in fastkernels.fail (state 'failed', ACTIVE False)"
+        % (exc.__name__, fastkernels.state, fastkernels.ACTIVE))
+    assert fastkernels._done.is_set()
+
+
+@compiled
+def test_the_compiled_loop_never_runs_on_stale_inputs(monkeypatch):
+    """The per-body inputs of run_substeps (event ids, immunity, victims,
+    attractors, their kinds) describe the world as it was when they were
+    derived.  A collision, a tidal break or an ablation changes membership,
+    kind or temperature, so every call after one must see inputs re-derived
+    from the world as it is now."""
+    real = fastkernels._kernels["run_substeps"]
+    sim = Simulation(world=scenarios.black_hole())
+    names = ("eid", "ncu", "tough", "vic", "star_victim", "att", "hole_attr")
+    stale, calls_after_an_event = [], [0]
+    events_before_this_frame = [0]
+
+    def checked(*args):
+        # Recorded, not asserted: fastkernels.call swallows a kernel's
+        # exception and quietly switches to the numpy path.
+        fresh = sim._fast_args()
+        for name, passed, now in zip(names, args[15:22], fresh[:7]):
+            if not np.array_equal(passed, now):
+                stale.append((name, passed, now))
+        if events_before_this_frame[0] + sim.events > 0:
+            calls_after_an_event[0] += 1
+        return real(*args)
+
+    monkeypatch.setitem(fastkernels._kernels, "run_substeps", checked)
+    monkeypatch.setattr(fastkernels, "ACTIVE", True)
+    monkeypatch.setattr(fastkernels, "state", "ready")
+    for _ in range(50):
+        sim.advance(0.5, budget_s=math.inf)
+        events_before_this_frame[0] += sim.events
+    assert not stale, (
+        "run_substeps got a stale %r (passed %s, world now %s): after any "
+        "collision/destruction, or any exit from the compiled loop, "
+        "Simulation.advance must re-derive the loop's inputs (set fast = None "
+        "so _fast_args runs again) or the kernel judges tides and hits with "
+        "the wrong bodies" % stale[0])
+    assert fastkernels.ACTIVE and calls_after_an_event[0] > 0, \
+        "no compiled call followed an event, so this check proved nothing"
+
+
+
+def _record_kernel_calls(monkeypatch):
+    """Wrap ``fastkernels.call``; returns the set of (file, line, kernel)
+    call sites reached from now on."""
+    reached = set()
+    real = fastkernels.call
+
+    def recording(name, *args):
+        caller = sys._getframe(1)
+        path = Path(caller.f_code.co_filename).resolve().relative_to(ROOT)
+        reached.add((path.as_posix(), caller.f_lineno, name))
+        return real(name, *args)
+
+    monkeypatch.setattr(fastkernels, "call", recording)
+    return reached
+
+
+def _kernel_call_sites():
+    """Every ``fastkernels.call("<kernel>", ...)`` in src/, as (file, line, kernel)."""
+    import ast
+    sites = set()
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "call"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "fastkernels"):
+                assert node.args and isinstance(node.args[0], ast.Constant), (
+                    f"{path.relative_to(ROOT)}:{node.lineno}: fastkernels.call needs the "
+                    "kernel name as a string literal so tests can find every call site")
+                sites.add((path.relative_to(ROOT).as_posix(), node.lineno, node.args[0].value))
+    return sites
+
+
+def test_no_test_passes_by_returning_early_on_the_kernel_state():
+    """A test that returns when numba is absent or the compiled path is off
+    reports PASS having checked nothing; it must skip, and decide that before
+    doing the work."""
+    import ast
+    offenders = []
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        for func in ast.walk(tree):
+            if not (isinstance(func, ast.FunctionDef) and func.name.startswith("test_")):
+                continue
+            for node in ast.walk(func):
+                if not isinstance(node, ast.If):
+                    continue
+                cond = ast.unparse(node.test)
+                if ("numba" in cond or "fastkernels.ACTIVE" in cond
+                        or "fastkernels.state" in cond) and any(
+                            isinstance(n, ast.Return) for n in ast.walk(node)):
+                    offenders.append(f"{path.name}:{node.lineno} {func.name}")
+    assert not offenders, (
+        f"{offenders}: a test returns early on the kernel state, so it reports PASS "
+        "without checking anything when numba is missing or disabled; use "
+        "pytest.skip(reason) (or the `compiled` mark), decided before the work, so the "
+        "run says it was skipped")

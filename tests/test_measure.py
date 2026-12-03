@@ -271,8 +271,10 @@ def test_a_too_fast_restart_drops_the_banked_lap():
     sim.advance(200.0, budget_s=1e9)
     timer.sample(sim.world)
     assert timer.status == "too fast"
-    assert timer.lap_a is None
-    assert timer.lap_kepler is None
+    assert timer.lap_a is None and timer.lap_kepler is None, (
+        "a 'too fast' restart kept lap_a=%r / lap_kepler=%r: _restart must drop the "
+        "banked lap with measured, or a stale Kepler number shows with no measured "
+        "lap beside it" % (timer.lap_a, timer.lap_kepler))
     assert timer.measured is None
     assert timer.mass_from_orbit(sim.world) is None
 

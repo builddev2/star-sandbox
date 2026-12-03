@@ -266,6 +266,75 @@ def test_a_body_added_to_the_world_starts_unlocked(sim):
     assert body.locked_fields == frozenset()
 
 
+def test_locks_and_plans_stay_immutable_through_every_physics_writer():
+    """locked_fields is a frozenset and plan a tuple, changed only by
+    rebinding: toggling and clearing locks, firing a node, loading a save.
+    Collision fragments start with neither."""
+    import json
+
+    from src import collisions, maneuver, save
+
+    def immutable(body, where):
+        assert (type(body.locked_fields) is frozenset
+                and type(body.plan) is tuple), (
+            "%s left %r with locked_fields of type %s and plan of type %s: both "
+            "must stay immutable (frozenset / tuple) and change only by "
+            "rebinding, so two bodies can never share one mutable set or list"
+            % (where, body, type(body.locked_fields).__name__,
+               type(body.plan).__name__))
+
+    rock = materials.get("rock")
+    world = World(32)
+    world.add("Sun", materials.get("hydrogen"), 1.0, units.SUN_RADIUS,
+              np.zeros(2), np.zeros(2), kind=KIND_STAR)
+    craft = world.add("Shuttle", materials.SPACECRAFT, units.EARTH_MASS * 1e-18,
+                      units.CRAFT_RADIUS, np.array([1.0, 0.0]),
+                      np.array([0.0, math.sqrt(units.G)]), kind=KIND_CRAFT)
+    big = world.add("Big", rock, units.EARTH_MASS, units.EARTH_RADIUS,
+                    np.array([3.0, 0.0]), np.zeros(2))
+    small = world.add("Small", rock, 0.2 * units.EARTH_MASS, 0.6 * units.EARTH_RADIUS,
+                      np.array([3.0 + 1.5 * units.EARTH_RADIUS, 0.0]), np.zeros(2))
+    for body in world.bodies:
+        immutable(body, "World.add")
+
+    edits.toggle_lock(big, "mass")
+    immutable(big, "toggle_lock (lock)")
+    edits.toggle_lock(big, "temp")
+    edits.toggle_lock(big, "temp")
+    immutable(big, "toggle_lock (unlock)")
+    edits.toggle_lock(small, "density")
+    edits.unlock_all(small)
+    immutable(small, "unlock_all")
+
+    craft.plan = (maneuver.Maneuver(0.5, prograde=1e-4),
+                  maneuver.Maneuver(50.0, prograde=1e-4))
+    assert maneuver.execute_due(world, now=1.0) == 1
+    immutable(craft, "maneuver.execute_due")
+
+    session = save.Session(
+        scenario="solar_system", time_index=0, paused=False, show_trails=True,
+        real_size=False, show_labels=True, explain_enabled=True,
+        show_body_list=True, selected_id=None, centre=(0.0, 0.0),
+        follow_id=None, au_across=10.0)
+    data = json.loads(json.dumps(save.to_data(world, session, "t", "t")))
+    target = World(32)
+    save.from_data(data, target)
+    for body in target.bodies:
+        immutable(body, "save.from_data")
+
+    c = collisions.Collision(world.index_of(big.id), world.index_of(small.id),
+                             0.5, 1e-4, v_impact=1e-4)
+    made = collisions.CollisionResolver(seed=1).shatter(world, c)
+    assert made, "test setup: the pair must shatter"
+    for k in made:
+        body = world.bodies[k]
+        immutable(body, "shatter")
+        assert body.locked_fields == frozenset() and body.plan == (), (
+            "fragment %r inherited locks %r / plan %r: nothing inherits them -- "
+            "a collision fragment arrives with nothing locked and no plan"
+            % (body, body.locked_fields, body.plan))
+
+
 def test_toggle_lock_flips_one_field_and_leaves_the_others(sim):
     body = sim.world.bodies[_index(sim, "Earth")]
     assert not edits.is_locked(body, "mass")

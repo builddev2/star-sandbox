@@ -366,3 +366,24 @@ def test_a_window_resize_still_keeps_pixels_per_au(ctx):
     state.on_resize(ctx)
     assert state.camera.zoom == pytest.approx(zoom)
     assert (state.camera.width, state.camera.height) == (1000, 700)
+
+
+def test_the_wheel_zooms_about_the_pointer_in_internal_pixels(retina, monkeypatch):
+    """A wheel event carries no position, so handle_event asks for one; it must
+    ask ``ctx.mouse_pos()``, which converts window points to internal pixels."""
+    from src.app.input import handle_event
+    from src.app.state import AppState
+    from src.render.camera import Camera
+    from src.render.draw import ViewSettings
+    from src.sim import Simulation
+    state = AppState(Simulation(), Camera(retina.width, retina.height), ViewSettings())
+    state.on_resize(retina)
+    assert retina.s == 2
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (100, 80))   # window points
+    px, py = retina.mouse_pos()
+    under = state.camera.screen_to_world(px, py)
+    handle_event(pygame.event.Event(pygame.MOUSEWHEEL, {"x": 0, "y": 3}), state, retina)
+    assert state.camera.screen_to_world(px, py) == pytest.approx(under), (
+        "wheel zoom moved the world point under the pointer: the anchor must come "
+        "from ctx.mouse_pos() (internal pixels), not pygame.mouse.get_pos() (window "
+        "points, half the size on a Retina display); read the mouse through ctx")

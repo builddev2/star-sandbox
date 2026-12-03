@@ -278,7 +278,10 @@ def test_a_light_black_hole_takes_the_target_slot_against_a_heavy_star():
     prev = w.pos.copy()
     hits = collisions.find_collisions(w, prev)
     assert hits, "the pair must be detected as touching"
-    assert w.bodies[hits[0].i].kind == KIND_BLACK_HOLE
+    assert w.bodies[hits[0].i].kind == KIND_BLACK_HOLE, (
+        "find_collisions put the %s in the target slot: a black hole must always "
+        "be Collision.i whatever the masses say, or a light hole striking a heavy "
+        "star is absorbed by the star" % w.bodies[hits[0].i].kind)
 
 
 def test_two_black_holes_are_still_ordered_by_mass():
@@ -299,26 +302,74 @@ def test_two_black_holes_are_still_ordered_by_mass():
 
 def test_impact_speed_never_exceeds_the_speed_of_light():
     """A hole's radius is near zero, so the mutual escape velocity in
-    find_collisions runs away and ImpactEvent.energy with it."""
+    find_collisions runs away and ImpactEvent.energy with it.  A point-like
+    projectile already closing at c/2 at the horizon: uncapped, the contact
+    speed would be well past c."""
     from src import collisions
-    w = _pair(hole_mass=100.0, other_mass=1e-9, other_radius=1e-9,
-              separation=1e-6, speed=0.0)
+    w = _pair(hole_mass=100.0, other_mass=1e-9, other_radius=1e-12,
+              separation=1e-6, speed=0.5 * units.C)
     w.contact_radius[:w.n] = 1e-5
+    sep = float(w.radius[0] + w.radius[1])
+    v_esc = math.sqrt(2.0 * units.G * float(w.mass[0] + w.mass[1]) / sep)
+    assert math.hypot(0.5 * units.C, v_esc) > units.C, \
+        "test setup: the uncapped contact speed must exceed c"
     hits = collisions.find_collisions(w, w.pos.copy())
     assert hits
-    assert hits[0].v_impact <= units.C
+    assert hits[0].v_impact <= units.C, (
+        "v_impact %.3g exceeds units.C %.3g: find_collisions must clamp the "
+        "contact speed to c, or a hole's near-zero horizon sends v_esc and "
+        "impact_energy to infinity" % (hits[0].v_impact, units.C))
 
 
-def test_a_black_hole_always_accretes_never_grazes_or_shatters():
+@pytest.mark.parametrize("b", [0.0, 0.95])
+def test_a_black_hole_always_accretes_never_grazes_or_shatters(b):
+    """A heavy (mass ratio 0.1), fast hit: against an ordinary star of the
+    same mass at b=0.95 this is a graze, so only the horizon rule can make it
+    an accretion."""
     from src import collisions
-    from src.units import EARTH_RADIUS
-    # A fast, glancing hit that would be a graze against any ordinary target.
-    w = _pair(hole_mass=10.0, other_mass=1e-4, other_radius=EARTH_RADIUS,
-              separation=1e-4, speed=5.0)
-    w.contact_radius[:w.n] = 1e-3
-    hits = collisions.find_collisions(w, w.pos.copy())
-    assert hits
-    assert collisions.classify(w, hits[0]) == collisions.ACCRETE
+    from src.body import KIND_STAR
+    w = _pair(hole_mass=10.0, other_mass=1.0, other_radius=units.SUN_RADIUS,
+              separation=1e-3, speed=0.0)
+    assert w.mass[1] / w.mass[0] >= collisions.GRAZE_MIN_MASS_RATIO
+    c = collisions.Collision(0, 1, 0.5, 0.1 * units.C,
+                             v_impact=0.1 * units.C, b=b)
+    outcome = collisions.classify(w, c)
+    assert outcome == collisions.ACCRETE, (
+        "a black hole was classified %s: anything touching a hole must ACCRETE "
+        "-- nothing comes back out of a horizon, so no graze and no fragments "
+        "(keep the horizon check at the top of collisions.classify)" % outcome)
+
+    if b > 0.9:
+        import numpy as np
+        from src import materials
+        from src.world import World
+        star = World()
+        star.add("Star", materials.get("hydrogen"), 10.0, units.SUN_RADIUS,
+                 np.zeros(2), np.zeros(2), kind=KIND_STAR)
+        star.add("Other", materials.get("rock"), 1.0, units.SUN_RADIUS,
+                 np.array([1e-3, 0.0]), np.zeros(2))
+        assert collisions.classify(star, c) == collisions.GRAZE, \
+            "test setup: an ordinary target must graze this hit"
+
+
+def test_an_energetic_merge_that_collapses_into_a_hole_throws_no_ejecta():
+    """100 + 80 M_sun at 1% of c is energetic enough (q_ratio ~0.24, past
+    EJECTA_MIN_RATIO) that an ordinary survivor would throw off a crater's
+    worth of ejecta; the merged body is a hole, so nothing may leave it."""
+    from src import collisions
+    from src.body import KIND_BLACK_HOLE
+    w = _star_pair(100.0, 80.0)
+    c = collisions.Collision(0, 1, 0.5, 0.0, v_impact=0.01 * units.C)
+    q_ratio = (collisions.specific_impact_energy(w, c)
+               / collisions.threshold_of_target(w, c))
+    assert q_ratio >= collisions.EJECTA_MIN_RATIO, \
+        "test setup: the impact must be energetic enough to excavate ejecta"
+    idx = collisions.CollisionResolver(seed=1).accrete(w, c)
+    assert w.bodies[idx].kind == KIND_BLACK_HOLE
+    assert w.n == 1, (
+        "a merge that collapsed into a black hole threw off %d ejecta: a "
+        "horizon excavates no crater -- accrete must return before the ejecta "
+        "step when the survivor is a hole" % (w.n - 1))
 
 
 def test_swallowing_grows_the_horizon(world_with_sun):

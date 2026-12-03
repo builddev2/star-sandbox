@@ -1,5 +1,7 @@
 """A craft is a one-way kind, like a black hole."""
 
+import pytest
+
 from src import edits, materials, units
 from src.body import KIND_CRAFT
 from src.world import World
@@ -36,6 +38,20 @@ def test_earth_orbital_speed_is_about_30_km_per_second():
 def test_the_spacecraft_material_is_not_reachable_by_cycling():
     assert materials.SPACECRAFT not in materials.MATERIALS
     assert materials.get("spacecraft") is materials.SPACECRAFT
+
+
+@pytest.mark.parametrize("key", ["singularity", "spacecraft"])
+def test_key_only_materials_are_never_cycled_or_density_searched(key):
+    """The Throw preset, collapse and the Launch tool ask for these by name;
+    the Edit tool cycles MATERIALS and nearest_by_density searches it."""
+    why = ("%s must be reachable by key (materials.BY_KEY) but never listed in "
+           "materials.MATERIALS, which the Edit tool's material cycle and "
+           "nearest_by_density both walk: a rock edited to this density must not "
+           "turn into a %s" % (key, key))
+    assert key in materials.BY_KEY, why
+    material = materials.get(key)
+    assert all(m.key != key for m in materials.MATERIALS), why
+    assert materials.nearest_by_density(material.density) is not material, why
 
 
 def test_a_craft_starts_with_an_empty_plan_and_an_empty_tank():

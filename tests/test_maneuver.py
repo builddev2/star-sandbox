@@ -455,8 +455,10 @@ def test_a_flyby_with_no_approach_speed_is_a_straight_line_not_an_infinite_conic
     rather than printing infinity."""
     result = maneuver.flyby(units.G * units.JUPITER_MASS, np.array([0.0, 0.0]),
                             periapsis=units.JUPITER_RADIUS)
-    assert result["e"] == 1.0
-    assert result["turn"] == 0.0
+    assert result["e"] == 1.0 and result["turn"] == 0.0, (
+        "flyby with v_inf = 0 reported e=%r, turn=%r: with no approach speed the "
+        "limit is the parabolic case, e = 1 and no turn, never an infinity"
+        % (result["e"], result["turn"]))
 
 
 def test_a_degenerate_side_still_rotates_one_definite_way():
@@ -467,15 +469,27 @@ def test_a_degenerate_side_still_rotates_one_definite_way():
     p = units.JUPITER_RADIUS * 3.0
     positive = maneuver.flyby(mu_planet, v_in, p, side=0.0)
     negative_zero = maneuver.flyby(mu_planet, v_in, p, side=-0.0)
-    assert np.allclose(positive["v_out"], negative_zero["v_out"])
+    assert np.allclose(positive["v_out"], negative_zero["v_out"]), (
+        "flyby(side=-0.0) turned the other way from side=0.0: pick the turn's sign "
+        "with `side >= 0`, never math.copysign, which reads the sign bit of the "
+        "-0.0 a cross product of near-parallel vectors produces")
 
 
 def test_hohmann_refuses_a_radius_of_zero_rather_than_dividing_by_it():
     """The panel feeds this radii taken from world state, and a craft sitting
     on the attractor's centre is degenerate but reachable."""
-    assert maneuver.hohmann(units.G, 0.0, 1.5, 0.0, 0.0) is None
-    assert maneuver.hohmann(units.G, 1.0, 0.0, 0.0, 0.0) is None
-    assert maneuver.hohmann(0.0, 1.0, 1.5, 0.0, 0.0) is None
+    def refused(*args):
+        try:
+            return maneuver.hohmann(*args) is None
+        except ZeroDivisionError:
+            return False
+
+    why = ("hohmann must return None (never raise) for a zero radius or mu: the "
+           "panel feeds it radii from world state, and a ZeroDivisionError takes "
+           "the frame with it")
+    assert refused(units.G, 0.0, 1.5, 0.0, 0.0), why
+    assert refused(units.G, 1.0, 0.0, 0.0, 0.0), why
+    assert refused(0.0, 1.0, 1.5, 0.0, 0.0), why
     assert maneuver.hohmann(units.G, 1.0, 1.5, 0.0, 0.0) is not None
 
 
@@ -489,7 +503,10 @@ def test_plan_conics_sorts_a_plan_given_out_of_order():
     _b, in_order = maneuver.plan_conics(world, 1, (early, late), samples=64)
     assert len(out_of_order) == len(in_order) == 2
     for got, want in zip(out_of_order, in_order):
-        assert np.allclose(got[0], want[0])
+        assert np.allclose(got[0], want[0]), (
+            "plan_conics gave a different conic for the same plan listed out of "
+            "order: it must walk the nodes sorted by due_time, or a later-listed, "
+            "earlier-due burn is applied at the previous node's position")
 
 
 def test_closest_approach_actually_uses_the_sample_count_it_is_given():

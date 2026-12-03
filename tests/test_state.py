@@ -102,6 +102,36 @@ def test_a_moon_in_front_of_its_planet_is_still_selectable(state):
     assert world.bodies[state.pick_body_at(sx, sy)].name == "Moon"
 
 
+
+@pytest.mark.parametrize("height", [360, 720, 1080])
+def test_a_craft_is_picked_out_to_the_radius_it_is_drawn_at(height):
+    """render/draw.py floors a craft at scale.craft_floor_px, which grows with
+    the buffer; picking must floor it the same way, and real size drops both."""
+    from src import materials, units
+    from src.app.state import PICK_MARGIN, AppState
+    from src.body import KIND_CRAFT
+    from src.render import scale
+    from src.world import World
+    world = World()
+    world.add("Sun", materials.get("hydrogen"), 1.0, units.SUN_RADIUS,
+              np.zeros(2), np.zeros(2), kind="star")
+    world.add("Shuttle", materials.SPACECRAFT, units.EARTH_MASS * 1e-18,
+              units.CRAFT_RADIUS, np.array([1.0, 0.0]),
+              np.array([0.0, 0.017]), kind=KIND_CRAFT)
+    st = AppState(Simulation(world=world), Camera(height * 16 // 9, height, au_across=4.0),
+                  ViewSettings())
+    sx, sy = st.camera.world_to_screen(world.pos[1])
+    reach = scale.craft_floor_px(height) + PICK_MARGIN - 0.5
+    assert st.pick_body_at(sx + reach, sy, height) == 1, (
+        "a click inside the drawn shuttle (%.1f px out at a %d px buffer) missed it: "
+        "pick_body_at must floor a craft's radius at scale.craft_floor_px(height), as "
+        "render/draw.py does, or the click target shrinks as the window grows"
+        % (reach, height))
+    st.view.real_size = True
+    assert st.pick_body_at(sx + reach, sy, height) is None, (
+        "in real-size mode a click %.1f px from a craft still picked it: real size "
+        "drops the craft floor in drawing, so picking must drop it too" % reach)
+
 def test_cycle_selection_visits_different_bodies(state):
     state.cycle_selection()
     first = state.selected_id
@@ -350,6 +380,17 @@ def test_opening_load_does_not_create_the_saves_folder(saving_state, store):
     st.open_start()
     st.open_load()
     assert not os.path.isdir(store.directory)
+    from src.app.ui import UiLayer
+    from src.render.hud import Hud
+    from src.render.pixelfont import PixelFont
+    font = PixelFont(12)
+    ui = UiLayer(font, Hud(font))
+    for _ in range(2):                     # every frame the list is up rebuilds it
+        ui.build(st, (1000, 700))
+    assert not os.path.isdir(store.directory), (
+        "drawing the start menu's Load list created saves/: store.writable() makes "
+        "the folder, so call it only in AppState.open_saves() (and the save-failure "
+        "path) and have ui.py read the cached dialog.can_save")
     st.close_dialog()
     st.start_new()
     st.open_saves()
@@ -526,6 +567,25 @@ def test_a_vanished_slot_relists_after_a_failed_rename(saving_state, store):
     assert st.dialog.slots[0] is None
 
 
+
+def test_a_failed_save_relists_the_slots_and_greys_out_save(saving_state, store):
+    """The saves folder can vanish between the dialog opening and a press on
+    Save; a file where the folder was makes every write raise OSError."""
+    import shutil
+    st = saving_state
+    st.open_saves()
+    assert st.save_slot(1)
+    shutil.rmtree(store.directory)
+    open(store.directory, "w").close()
+    assert st.save_slot(2) is False, "a save into a missing folder reported success"
+    assert st.dialog.slots[0] is None, (
+        "a failed save left slot 1 listed as readable although its file is gone: "
+        "on OSError save_slot must re-list the slots (store.list()) so the rows "
+        "show what is really on disk")
+    assert st.dialog.can_save is False, (
+        "a failed save left the Save button lit over a folder that cannot be "
+        "written: on OSError save_slot must re-check store.writable() into can_save")
+
 def test_rename_commit_writes_and_cancel_does_not(saving_state, store):
     st = saving_state
     st.open_saves()
@@ -647,6 +707,31 @@ def test_restart_drops_the_timer(state):
     state.reset()
     assert state.period_timer is None
 
+
+
+def test_load_forgets_everything_that_remembers_the_old_world(saving_state):
+    """Loading replaces every body, so anything that points at the old world
+    -- the explain panel's rectangle, the body-list scroll, an armed quit --
+    must start over, as the report, effects, timer and tool already do."""
+    import pygame
+    st = saving_state
+    st.open_saves()
+    st.save_slot(1)
+    st.close_dialog()
+    st.explain_rect = pygame.Rect(10, 10, 200, 120)
+    st.body_list_offset = 3
+    st.open_saves()                    # opening the list disarms a quit itself,
+    st.quit_armed = True               # so arm it behind the dialog's back
+    assert st.load_slot(1) is True
+    kept = {name: value for name, value in (("explain_rect", st.explain_rect),
+                                            ("body_list_offset", st.body_list_offset),
+                                            ("quit_armed", st.quit_armed))
+            if value not in (None, 0, False)}
+    assert kept == {}, (
+        "load_slot kept %s from the replaced world: everything that remembers a "
+        "body must be reset on load (a stale explain_rect pushes overlays down, a "
+        "stale scroll hides the new list, an armed quit fires on the next press)"
+        % sorted(kept))
 
 def test_load_drops_the_timer(saving_state):
     st = saving_state

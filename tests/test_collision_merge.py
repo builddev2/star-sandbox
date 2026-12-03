@@ -56,15 +56,19 @@ def test_merge_keeps_the_larger_body_identity():
 
 def test_merge_returns_a_valid_index_after_the_swap_remove():
     """remove() swap-removes, so the survivor's row can move.  The returned
-    index must be the one you can actually use."""
+    index must be the one you can actually use.  The survivor is the *last*
+    row, so removing row 0 really does move it."""
     world = World()
     for k in range(4):
         world.add("b%d" % k, ROCK, units.EARTH_MASS * (k + 1), units.EARTH_RADIUS,
                   np.array([k * 5.0, 0.0]), np.zeros(2))
-    survivor_id = world.bodies[1].id
-    idx = collisions.merge(world, collisions.Collision(1, 0, 0.5, 0.0))
-    assert world.bodies[idx].id == survivor_id
-    assert world.index_of(survivor_id) == idx
+    survivor_id = world.bodies[3].id
+    idx = collisions.merge(world, collisions.Collision(3, 0, 0.5, 0.0))
+    assert world.index_of(survivor_id) != 3, "test setup: the survivor must move"
+    assert idx < world.n and world.bodies[idx].id == survivor_id, (
+        "merge returned row %d but the survivor is now at %s: remove() "
+        "swap-removes, so merge must return world.index_of(survivor.id), never "
+        "the pre-merge index" % (idx, world.index_of(survivor_id)))
 
 
 def test_crossing_the_ignition_threshold_makes_a_star():
@@ -73,7 +77,11 @@ def test_crossing_the_ignition_threshold_makes_a_star():
     world = _pair(half, r, (0.0, 0.0), half, r, (0.0, 0.0), r)
     idx = collisions.merge(world, collisions.Collision(0, 1, 0.5, 0.0))
     assert world.mass[idx] > units.STAR_MASS_THRESHOLD
-    assert world.bodies[idx].kind == KIND_STAR
+    assert world.bodies[idx].kind == KIND_STAR, (
+        "a merge past STAR_MASS_THRESHOLD left a %s: merge must end in "
+        "kinds.assign, so kind follows the new mass (ignition, or collapse past "
+        "the pair-instability window), a star's temperature is pinned and "
+        "contact_radius is reset" % world.bodies[idx].kind)
 
 
 def test_gentle_touch_is_not_catastrophic():
@@ -119,6 +127,23 @@ def test_an_energetic_but_sub_catastrophic_impact_throws_real_debris():
     resolver = collisions.CollisionResolver(seed=1)
     resolver.accrete(world, c)
     assert world.n > before, "an energetic sub-catastrophic hit must excavate ejecta"
+
+
+def test_ejecta_is_thrown_back_the_way_the_impactor_came():
+    """The impactor arrives from +x.  A bystander in the last row sits at -x:
+    merge's swap-remove moves it into the impactor's row, so a direction read
+    after the merge points the crater the wrong way."""
+    world, c = _accrete_impact(30.0)
+    world.add("bystander", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,
+              np.array([-100.0, 0.0]), np.zeros(2))
+    idx = collisions.CollisionResolver(seed=1).accrete(world, c)
+    ejecta = [k for k in range(world.n) if world.bodies[k].name == "Ejecta"]
+    assert ejecta, "test setup: the impact must excavate ejecta"
+    out = world.pos[ejecta] - world.pos[idx]
+    assert (out[:, 0] > 0.0).all(), (
+        "ejecta thrown toward -x from an impactor that came from +x: accrete must "
+        "read the approach direction (pos[j] - pos[i]) before merge, which "
+        "swap-removes j and loses it")
 
 
 def test_accretion_conserves_mass_and_momentum_with_ejecta():

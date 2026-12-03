@@ -582,6 +582,7 @@ def test_a_held_stepper_repeats_but_only_after_a_pause(state, ui):
     click_id(ui, state, "tool.edit")
     plus = find(ui, "edit.step", payload=("mass", 3))
 
+    pressed_no_later_than = pygame.time.get_ticks()
     ui.on_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=plus.rect.center,
                                    button=1), state)
     start = float(state.sim.world.mass[state.selected_index])
@@ -589,6 +590,13 @@ def test_a_held_stepper_repeats_but_only_after_a_pause(state, ui):
 
     assert ui.update(state, None, now=now) == 0
     assert float(state.sim.world.mass[state.selected_index]) == start
+    early = ui.update(state, None,
+                      now=pressed_no_later_than + ui_module.REPEAT_DELAY_MS - 1)
+    assert early == 0, (
+        "a stepper repeated %d time(s) before it had been held REPEAT_DELAY_MS: the "
+        "first repeat must wait the whole delay (set _repeat_at to now + "
+        "REPEAT_DELAY_MS on the press), or a deliberate single click "
+        "steps twice" % early)
 
     fired = ui.update(state, None, now=now + ui_module.REPEAT_DELAY_MS
                       + 3 * ui_module.REPEAT_INTERVAL_MS)

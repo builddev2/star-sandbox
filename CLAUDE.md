@@ -147,6 +147,8 @@ constraint ("never X", "must Y", "only Z writes this") or justifies a workaround
 `invariants.check_world`, a type or a lint, with a failure message that says what to do instead; only then is the comment deleted.
 Comments that stay: license headers, `#:` attribute docs that define a public contract, public API docstrings, rationale for a
 number or formula, and `# external: <dependency>: <why we cannot change it>` for pygame/SDL/numba quirks no test can pin.
+`tests/test_comment_policy.py` fails the suite on commented-out code and on escape-hatch comments (HACK, XXX, FIXME,
+"workaround", "for now", "temporary", "do not remove/touch/change") unless they are written as `# external: ...`.
 
 ## Docs
 

@@ -59,9 +59,14 @@ def _assert_kind_follows_mass(world):
         mass = float(world.mass[i])
         if mass >= units.STAR_MASS_THRESHOLD:
             assert body.kind != KIND_DEBRIS, (
-                "%r of %.3g M_sun is labelled debris" % (body, mass))
+                "%r of %.3g M_sun is labelled debris: kind follows mass on every "
+                "path, fragments included -- pass kind=KIND_DEBRIS to World.add "
+                "only as a request its kinds.assign can overrule, and never write "
+                "body.kind afterwards" % (body, mass))
         assert body.kind == _expected_kind(mass, body.kind), (
-            "%r has %.3g M_sun" % (body, mass))
+            "%r has %.3g M_sun, which makes it a %s: kinds.assign must decide the "
+            "kind of every body a collision leaves behind"
+            % (body, mass, _expected_kind(mass, body.kind)))
 
 
 @PROPERTY
@@ -153,6 +158,51 @@ def test_a_violent_stellar_collision_leaves_stars_not_debris():
     stellar = [i for i in range(world.n) if world.mass[i] >= units.STAR_MASS_THRESHOLD]
     assert stellar, "the test needs fragments of stellar mass"
     _assert_kind_follows_mass(world)
+
+
+def _check_after(world, path):
+    from src import invariants
+    try:
+        invariants.check_world(world)
+    except invariants.InvariantError as err:
+        raise AssertionError(
+            "%s left the world inconsistent (%s): every mass or radius change in "
+            "a collision outcome must end in kinds.assign, which sets kind from "
+            "the new mass band, pins a star's temperature and resets "
+            "contact_radius" % (path, err)) from None
+
+
+def test_a_graze_that_tips_a_planet_past_ignition_makes_a_star():
+    """The graze's mass transfer carries a 0.078 M_sun planet over
+    STAR_MASS_THRESHOLD, and its radius grows past its old contact_radius."""
+    thr = units.STAR_MASS_THRESHOLD
+    world = World(8)
+    world.add("Big", materials.get("hydrogen"), 0.97 * thr, units.JUPITER_RADIUS,
+              np.zeros(2), np.zeros(2))
+    world.add("Small", materials.get("hydrogen"), 0.5 * thr, units.JUPITER_RADIUS,
+              np.array([0.6, 1.9]) * units.JUPITER_RADIUS, np.array([-1e-3, 0.0]))
+    world.contact_radius[:world.n] = world.radius[:world.n]
+    c = collisions.Collision(0, 1, 0.5, 1e-3, v_impact=1e-3, b=0.95)
+    collisions.CollisionResolver(seed=1).graze(world, c)
+    assert float(world.mass[0]) >= thr, "test setup: the graze must cross the line"
+    _check_after(world, "graze")
+
+
+def test_ejecta_that_takes_a_star_below_ignition_leaves_no_star():
+    """A star just over STAR_MASS_THRESHOLD throws off a fifth of its mass as
+    ejecta, which leaves it below the line: it is no longer a star."""
+    thr = units.STAR_MASS_THRESHOLD
+    world = World(32)
+    world.add("Star", materials.get("hydrogen"), 1.02 * thr, 0.1 * units.SUN_RADIUS,
+              np.zeros(2), np.zeros(2), kind=KIND_STAR)
+    world.add("Rock", materials.get("rock"), 1e-3 * thr, units.EARTH_RADIUS,
+              np.array([0.11 * units.SUN_RADIUS, 0.0]), np.zeros(2))
+    v = 30.0 * units.escape_velocity(1.02 * thr, 0.1 * units.SUN_RADIUS)
+    c = collisions.Collision(0, 1, 0.5, v, v_impact=v)
+    idx = collisions.CollisionResolver(seed=1).accrete(world, c)
+    assert world.n > 1, "test setup: the impact must throw off ejecta"
+    assert float(world.mass[idx]) < thr, "test setup: the star must drop below the line"
+    _check_after(world, "accrete with ejecta")
 
 
 @PROPERTY

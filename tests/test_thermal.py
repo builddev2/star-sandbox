@@ -203,6 +203,27 @@ def test_a_black_hole_contributes_no_meaningful_heat_to_anything():
         units.CMB_TEMPERATURE_K, rel=1e-6)
 
 
+@pytest.mark.parametrize("path", ["numpy", "as_configured"])
+def test_two_bodies_at_one_point_have_a_finite_equilibrium(monkeypatch, path):
+    """Collision fragments and a body dropped onto another can share a point
+    exactly; the pair must not warm each other to infinity."""
+    from src import fastkernels
+    if path == "numpy":
+        monkeypatch.setattr(fastkernels, "ACTIVE", False)
+    lone = thermal.equilibrium_temperature(_sun_and(ROCK, 1.0), 1)
+    world = _sun_and(ROCK, 1.0)
+    world.add("Twin", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,
+              np.array([1.0, 0.0]), np.zeros(2))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        temps = thermal.equilibrium_temperatures(world)
+    assert np.isfinite(temps).all() and temps[1:] == pytest.approx(lone, rel=1e-9), (
+        "two bodies at the same point gave equilibrium %s (alone: %g K): a body "
+        "must not warm itself, and a coincident pair must be left out of each "
+        "other's flux sum rather than divide by zero distance -- keep the "
+        "dist2 > 0 guard in thermal.equilibrium_temperatures (and the d2 > 0 "
+        "test in _jitkernels.absorbed_flux)" % (temps, lone))
+
+
 def test_equilibrium_of_an_empty_world_is_an_empty_array():
     assert thermal.equilibrium_temperatures(World(4)).shape == (0,)
 
@@ -437,7 +458,12 @@ def test_a_merge_mixes_the_two_temperatures_by_mass_and_adds_the_impact_heat():
         / (units.EARTH_MASS * 1.1)
     heat = thermal.impact_heating(ROCK, collisions.specific_impact_energy(world, c))
     idx = collisions.merge(world, c)
-    assert float(world.temperature[idx]) == pytest.approx(mixed + heat, rel=1e-6)
+    got = float(world.temperature[idx])
+    assert got == pytest.approx(mixed + heat, rel=1e-6), (
+        "merged body is %.1f K, want %.1f K: merge must read the impact heat "
+        "(specific_impact_energy, the target's material) and the mixed "
+        "temperature before it writes world.mass[i] or kinds.assign swaps the "
+        "material" % (got, mixed + heat))
 
 
 def test_an_impact_makes_the_remnant_hotter_than_either_body_was():
@@ -462,11 +488,68 @@ def test_tidal_fragments_inherit_the_temperature_of_what_they_were():
               kind=KIND_STAR)
     world.add("Doomed", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,
               np.array([0.02, 0.0]), np.zeros(2), temperature=900.0)
+    # A bystander in the last row: remove() swap-moves it into the doomed
+    # body's row, so a temperature read after the removal reads 50 K.
+    world.add("Bystander", ROCK, units.EARTH_MASS, units.EARTH_RADIUS,
+              np.array([5.0, 0.0]), np.zeros(2), temperature=50.0)
     resolver = collisions.CollisionResolver(seed=1)
     made = resolver.tidal_disrupt(world, 1, 0)
     assert made, "expected fragments"
     for k in made:
-        assert float(world.temperature[k]) == pytest.approx(900.0)
+        got = float(world.temperature[k])
+        assert got == pytest.approx(900.0), (
+            "tidal fragment is %.1f K, not its parent's 900 K: tidal_disrupt must "
+            "capture the parent's temperature before world.remove(i) swap-moves "
+            "another body into that row" % got)
+
+
+def test_a_graze_heats_both_bodies_by_the_impact_as_it_arrived():
+    """Both bodies keep a share of the impact heat, computed from the masses
+    the pair arrived with: the graze moves mass between them, which changes
+    the reduced mass and so Q_R."""
+    from src import collisions
+    m, r = units.EARTH_MASS, units.EARTH_RADIUS
+    world = World(8)
+    world.add("A", ROCK, m, r, np.zeros(2), np.zeros(2), temperature=300.0)
+    world.add("B", ROCK, m, r, np.array([4.0 * r, 1.9 * r]),
+              np.array([-0.005, 0.0]), temperature=300.0)
+    prev = world.pos.copy()
+    world.pos[1] = np.array([-4.0 * r, 1.9 * r])
+    c = collisions.find_collisions(world, prev)[0]
+    heat = thermal.impact_heating(ROCK, collisions.specific_impact_energy(world, c))
+    assert 300.0 + heat < units.MAX_TEMPERATURE_K, "test setup: heat must not saturate"
+    collisions.CollisionResolver(seed=1).graze(world, c)
+    for k in (c.i, c.j):
+        got = float(world.temperature[k])
+        assert got == pytest.approx(300.0 + heat, rel=1e-9), (
+            "grazed body %s is %.3f K, want %.3f K: graze must read "
+            "specific_impact_energy before it moves mass between the pair, or "
+            "the heat follows the post-graze masses rather than the impact"
+            % (world.bodies[k].name, got, 300.0 + heat))
+
+
+def test_shatter_fragments_carry_the_pairs_heat_from_before_the_break():
+    """A bystander sits in the last row: remove_many swap-moves it into the
+    pair's rows, so a temperature read after the removal reads its 50 K."""
+    from src import collisions
+    m, r = units.EARTH_MASS, units.EARTH_RADIUS
+    world = World(32)
+    world.add("Big", ROCK, m, r, np.zeros(2), np.zeros(2), temperature=1000.0)
+    world.add("Small", ROCK, 0.25 * m, 0.6 * r, np.array([1.5 * r, 0.0]),
+              np.zeros(2), temperature=200.0)
+    world.add("Bystander", ROCK, m, r, np.array([5.0, 0.0]), np.zeros(2),
+              temperature=50.0)
+    c = collisions.Collision(0, 1, 0.5, 1e-4, v_impact=1e-4)
+    mixed = (1.0 * 1000.0 + 0.25 * 200.0) / 1.25
+    want = mixed + thermal.impact_heating(ROCK, collisions.specific_impact_energy(world, c))
+    made = collisions.CollisionResolver(seed=1).shatter(world, c)
+    assert made, "expected fragments"
+    for k in made:
+        got = float(world.temperature[k])
+        assert got == pytest.approx(want, rel=1e-9), (
+            "fragment is %.1f K, want the pair's mixed heat plus the impact's, "
+            "%.1f K: shatter must read both temperatures before "
+            "world.remove_many swap-moves other bodies into their rows" % (got, want))
 
 
 def test_no_collision_outcome_leaves_a_body_at_absolute_zero():

@@ -73,12 +73,19 @@ def test_grazed_bodies_do_not_immediately_re_collide():
 
 
 def test_grazed_bodies_end_up_clear_of_each_other():
+    """Started overlapping (0.9 of the touch distance), as a pair caught late
+    in a step is: graze itself has to move them apart."""
     world, c = _grazing_pair()
+    touch = float(world.radius[c.i] + world.radius[c.j])
+    world.pos[c.j] = world.pos[c.i] + np.array([0.6, 0.8]) * (0.9 * touch)
     resolver = collisions.CollisionResolver(seed=1)
     resolver.graze(world, c)
     d = float(np.hypot(*(world.pos[c.j] - world.pos[c.i])))
     touch = float(world.radius[c.i] + world.radius[c.j])
-    assert d > touch
+    assert d > touch, (
+        "grazed pair still overlaps (d=%.3g < touch=%.3g): graze must move the "
+        "smaller body out to 1.01*(r_i+r_j) along the line of centres, or the "
+        "next substep re-detects the same contact" % (d, touch))
 
 
 def test_resolve_routes_a_graze_through_the_graze_handler():

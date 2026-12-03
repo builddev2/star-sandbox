@@ -212,6 +212,31 @@ def test_advancing_the_simulation_relaxes_a_body_that_was_heated():
     assert cooled > settled - 30.0
 
 
+@pytest.mark.parametrize("path", ["numpy", "as_configured"])
+def test_thermal_advance_runs_once_per_frame(monkeypatch, path):
+    """A 30-day frame takes many substeps; the O(n^2) thermal pass must run
+    once over the whole of it, not once per substep."""
+    from src import fastkernels, scenarios, thermal
+    if path == "numpy":
+        monkeypatch.setattr(fastkernels, "ACTIVE", False)
+    calls = []
+    real = thermal.advance
+
+    def counted(world, days):
+        calls.append(days)
+        return real(world, days)
+
+    monkeypatch.setattr(thermal, "advance", counted)
+    sim = Simulation(world=scenarios.solar_system(moons=False))
+    done = sim.advance(30.0, budget_s=math.inf)
+    assert len(calls) == 1 and calls[0] == pytest.approx(done), (
+        "thermal.advance ran %d times in one Simulation.advance (days %s, frame "
+        "simulated %g): it is O(n^2) and at high time scales a frame is thousands "
+        "of substeps, so it must run exactly once per advance call, over the "
+        "`done` days actually simulated -- never inside the substep loop"
+        % (len(calls), calls[:5], done))
+
+
 def test_a_paused_simulation_does_not_change_any_temperature():
     sim = Simulation()
     sim.paused = True

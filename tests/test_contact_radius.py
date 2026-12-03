@@ -107,3 +107,29 @@ def test_real_size_mode_uses_true_radii_for_contact_too():
     zoom = 1000.0
     contact = scale.contact_radii_au([units.SUN_RADIUS], zoom, 360, real_size=True)
     assert contact[0] == pytest.approx(units.SUN_RADIUS, rel=1e-9)
+
+
+def test_the_craft_render_floor_never_reaches_contact_radius():
+    """Computed the way ``App.step_once`` refreshes it.  ``scale.craft_floor_px``
+    keeps a distant shuttle readable on screen and clickable; it must never
+    make the shuttle easier to *hit*, so its contact radius stays below that
+    floor at every window size and every zoom where the floor is in force."""
+    from src.body import KIND_CRAFT
+    world = World()
+    world.add("Sun", materials.get("hydrogen"), 1.0, units.SUN_RADIUS,
+              np.zeros(2), np.zeros(2), kind="star")
+    world.add("Shuttle", materials.SPACECRAFT, units.EARTH_MASS * 1e-18,
+              units.CRAFT_RADIUS, np.array([1.0, 0.0]),
+              np.array([0.0, 0.017]), kind=KIND_CRAFT)
+    for height in (360, 720, 1440):
+        floor_px = scale.craft_floor_px(height)
+        for zoom in (1e2, 1e4, 1e6, 1e7, 1e8, 1e9):
+            drawn = scale.contact_radii_au(world.radii, zoom, height,
+                                           aim_radii=scale.visual_radii(world))
+            contact_px = world.clamp_contact_radii(drawn)[1] * zoom
+            assert contact_px < floor_px, (
+                "the craft's contact radius is %.2f px at h=%d, zoom=%g, as big as "
+                "its %.2f px render floor: scale.craft_floor_px is for drawing and "
+                "picking only -- a bigger picture must not buy a bigger target to "
+                "hit, so keep it (and anything as large) out of visual_radii and "
+                "contact_radii_au" % (contact_px, height, zoom, floor_px))

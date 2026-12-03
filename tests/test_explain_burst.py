@@ -21,11 +21,6 @@ from src.sim import Simulation
 
 @pytest.fixture(scope="module", autouse=True)
 def _pygame():
-    # pygame.time.get_ticks() is frozen at 0 until pygame.init() runs, and
-    # EditTool._scrub stamps its own note() call with that real clock -- so
-    # without this, every burst it opens closes on the first settle() check.
-    # Every other pygame-touching test file in this suite has this fixture
-    # (test_state.py, test_tools_edit.py, ...); this one needs it too.
     pygame.init()
     yield
     pygame.quit()

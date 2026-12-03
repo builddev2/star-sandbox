@@ -25,6 +25,41 @@ def test_a_fresh_body_has_no_look():
     assert body.look is None
 
 
+@pytest.mark.parametrize("outcome", ["shatter", "ejecta", "tidal"])
+def test_nothing_made_from_a_looked_planet_inherits_its_look(outcome):
+    """Collision fragments, cratering ejecta and tidal debris all arrive with
+    look None; only the accretion survivor, the same Body, keeps its own."""
+    from src import collisions, units
+    from src.body import KIND_STAR
+    rock = materials.get("rock")
+    world = World(32)
+    world.add("Sun", materials.get("hydrogen"), 1.0, units.SUN_RADIUS,
+              np.zeros(2), np.zeros(2), kind=KIND_STAR)
+    earth = world.add("Earth", rock, units.EARTH_MASS, units.EARTH_RADIUS,
+                      np.array([0.02, 0.0]), np.zeros(2), look="terrestrial")
+    world.add("Impactor", rock, 0.1 * units.EARTH_MASS, 0.5 * units.EARTH_RADIUS,
+              np.array([0.02 + units.EARTH_RADIUS, 0.0]), np.zeros(2),
+              look="mars")
+    resolver = collisions.CollisionResolver(seed=1)
+    before = {b.id for b in world.bodies}
+    if outcome == "tidal":
+        made = resolver.tidal_disrupt(world, 1, 0)
+    elif outcome == "shatter":
+        made = resolver.shatter(world, collisions.Collision(1, 2, 0.5, 1e-4, v_impact=1e-4))
+    else:
+        v = 30.0 / units.AUD_TO_KMS
+        resolver.accrete(world, collisions.Collision(1, 2, 0.5, v, v_impact=v))
+        made = [k for k in range(world.n) if world.bodies[k].id not in before]
+        assert earth.look == "terrestrial", "the survivor is still Earth"
+    assert made, "test setup: the %s must make new bodies" % outcome
+    for k in made:
+        body = world.bodies[k]
+        assert body.look is None, (
+            "%s piece %r inherited look %r: looks are pinned per named body and "
+            "never passed on -- the World.add calls in collisions/destruction "
+            "must not pass look=" % (outcome, body, body.look))
+
+
 def test_world_add_takes_a_look():
     world = World()
     body = world.add("Earth", materials.get("rock"), 1e-8, 1e-5, np.zeros(2), np.zeros(2),

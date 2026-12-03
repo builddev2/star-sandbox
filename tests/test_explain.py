@@ -175,6 +175,53 @@ def test_a_body_deleted_before_the_burst_settled_is_no_report(world):
     assert explain.diff(before, after, gone, "mass") is None
 
 
+def test_an_edited_body_gone_while_its_ripple_moved_is_no_report(world):
+    """The Sun doubled, then deleted before the burst settled: every planet's
+    orbit moved, but the body the report is about no longer exists."""
+    before, _ = double_the_sun(world)
+    gone = id_of(world, "Sun")
+    world.remove(index_of_name(world, "Sun"))
+    after = explain.snapshot(world)
+    try:
+        report = explain.diff(before, after, gone, "mass")
+    except KeyError as exc:
+        report = "raised KeyError(%s)" % exc
+    assert report is None, (
+        "explain.diff on an edited body that vanished before the settle gave %r: "
+        "a body deleted or merged away between baseline and settle must yield "
+        "no report (diff returns None up front when edited_id is missing from "
+        "either snapshot), not a report or a crash about a body that is gone"
+        % (report,))
+
+
+def test_a_rippled_body_cooling_on_its_own_is_not_reported(world):
+    """Mars, heated by an earlier edit, is still relaxing on its own clock
+    while Earth's density is edited.  A rippled body's Temp row reads its
+    equilibrium, which the edit did not move, so the thermal simulation's own
+    progress during the burst is not passed off as the edit's doing."""
+    from src import edits
+    mars = index_of_name(world, "Mars")
+    edits.set_temperature(world, mars, 2000.0)
+    before = explain.snapshot(world)
+    earth = index_of_name(world, "Earth")
+    edits.set_density(world, earth, 2.0 * float(world.mass[earth])
+                      / (units.FOUR_THIRDS_PI * float(world.radius[earth]) ** 3))
+    thermal.advance(world, 5.0)
+    after = explain.snapshot(world)
+    mars_id = id_of(world, "Mars")
+    assert after.bodies[mars_id].temperature < 0.9 * 2000.0   # it really cooled
+    report = explain.diff(before, after, id_of(world, "Earth"), "density",
+                          max_ripple=20)
+    blamed = [c.name for c in report.changes if not c.is_edited
+              and any(r.label == "Temp" for r in c.rows)]
+    assert blamed == [], (
+        "a density edit on Earth reported Temp rows for %s, which only relaxed on "
+        "their own: a rippled body's Temp row must compare eq_temperature "
+        "(explain._temperature_attribute(is_edited=False)), never the "
+        "instantaneous temperature, or the report blames the edit for the "
+        "thermal simulation's own progress" % blamed)
+
+
 def test_the_report_survives_the_world_running_underneath_it(world):
     """The claim the whole design rests on: elements are invariant under motion
     along the orbit, so the sim advancing between baseline and report cannot
@@ -293,6 +340,125 @@ def test_spinning_a_hole_produces_a_report_at_all(world):
     assert report is not None
     assert any(r.label == "Spin" for r in report.changes[0].rows)
     assert "drags space" in " ".join(report.why)
+
+
+def test_feeding_a_hole_produces_a_report_at_all(world):
+    """set_disk moves nothing but Body.disk -- the same trap as spin."""
+    from src import edits
+    i = index_of_name(world, "Sun")
+    edits.collapse(world, i)
+    before = explain.snapshot(world)
+    edits.set_disk(world, i, 0.2 if world.bodies[i].disk > 0.5 else 0.9)
+    report = explain.diff(before, explain.snapshot(world),
+                          id_of(world, "Sun"), "disk")
+    assert report is not None and any(
+        r.label == "Feeding" for r in report.changes[0].rows), (
+        "a disk edit diffed to no Feeding row: set_disk moves nothing but "
+        "Body.disk, so without (\"disk\", \"Feeding\", ...) in "
+        "explain.ROW_SPECS the panel stays silent on a hole's feeding dial. "
+        "Keep that row spec.")
+
+
+@pytest.mark.parametrize("kelvin", [500.0, 100.0], ids=["heat", "cool"])
+def test_every_temperature_edit_says_where_it_settles(world, kelvin):
+    """The closing line names where sunlight is pulling the body back to --
+    the lesson set_temperature's own docstring names."""
+    from src import edits
+    before = explain.snapshot(world)
+    i = index_of_name(world, "Earth")
+    edits.set_temperature(world, i, kelvin)
+    after = explain.snapshot(world)
+    earth_id = id_of(world, "Earth")
+    report = explain.diff(before, after, earth_id, "temp")
+    expected = "already sliding back toward %d K" % round(
+        after.bodies[earth_id].eq_temperature)
+    assert expected in " ".join(report.why), (
+        "a temperature edit to %g K did not say %r: every temperature edit "
+        "must end by saying where sunlight will settle the body "
+        "(explain._temperature_consequences); do not make that line "
+        "conditional" % (kelvin, expected))
+
+
+def test_the_horizon_formula_says_sun_for_a_displayed_one(world):
+    """1.004 M_sun displays as "1.00": the singular/plural choice must follow
+    the string on screen, not the float behind it."""
+    from src import edits
+    i = index_of_name(world, "Sun")
+    edits.set_mass(world, i, 1.004)
+    edits.collapse(world, i)
+    snap = explain.snapshot(world)
+    assert explain._plain_number(snap.bodies[id_of(world, "Sun")].mass) == "1.00"
+    formula = next(f for f in explain.formulas(snap, snap, id_of(world, "Sun"),
+                                               "spin", ())
+                   if "2 G M / c^2" in f.general)
+    assert "1.00 Sun of mass" in formula.substituted, (
+        "%r: a mass displayed as \"1.00\" must read \"Sun\", not \"Suns\" -- "
+        "decide singular/plural from the displayed string (_plain_number), "
+        "never from the float" % formula.substituted)
+
+
+def _num(text):
+    return float(text.replace(",", ""))
+
+
+def _check_period(formula, change):
+    import re
+    m = re.search(r"sqrt\(([\d.,]+)\^3 / \(G x ([\d.,]+)\)\) = (\d+) days",
+                  formula.substituted)
+    a, mass, shown = _num(m[1]), _num(m[2]), _num(m[3])
+    worked = 2.0 * np.pi * np.sqrt(a ** 3 / (units.G * mass))
+    return worked, shown, {r.label: r for r in change.rows}["One lap"].after
+
+
+def _check_density(formula, change):
+    import re
+    m = re.search(r"rho = ([\d.,e+-]+) Msun / \(4/3 pi \(([\d.,]+) km\)\^3\) = "
+                  r"([\d.e+-]+) g/cm3", formula.substituted)
+    grams = _num(m[1]) * units.MSUN_KG * 1000.0
+    cm = _num(m[2]) * 1.0e5
+    worked = grams / (4.0 / 3.0 * np.pi * cm ** 3)
+    row = {r.label: r for r in change.rows}["Density"].after
+    return worked, _num(m[3]), units.to_gcm3(row)
+
+
+def _check_horizon(formula, change):
+    import re
+    m = re.search(r"r = ([\d.,]+) km, for ([\d.,]+) Suns? of mass",
+                  formula.substituted)
+    worked = 2.0 * units.G * _num(m[2]) / units.C ** 2 * units.AU_KM
+    row = {r.label: r for r in change.rows}["Radius"].after
+    return worked, _num(m[1]), units.to_km(row)
+
+
+@pytest.mark.parametrize("case", ["period", "density", "horizon"])
+def test_every_substituted_formula_evaluates_to_the_row_beside_it(world, case):
+    """The substituted line is the relationship with his numbers in it, and a
+    reader who works it out must land on the figure it states -- and that
+    figure must be the one the rows above it show."""
+    from src import edits
+    before = explain.snapshot(world)
+    if case == "period":
+        i, field, marker, check = index_of_name(world, "Sun"), "mass", "T =", _check_period
+        edits.set_mass(world, i, 2.0 * float(world.mass[i]))
+    elif case == "density":
+        i, field, marker, check = index_of_name(world, "Earth"), "density", "rho =", _check_density
+        edits.set_density(world, i, 2.0 * float(world.mass[i])
+                          / (units.FOUR_THIRDS_PI * float(world.radius[i]) ** 3))
+    else:
+        i, field, marker, check = index_of_name(world, "Sun"), "collapse", "2 G M", _check_horizon
+        edits.collapse(world, i)
+    report = explain.diff(before, explain.snapshot(world), world.bodies[i].id,
+                          field)
+    formula = next(f for f in report.maths if marker in f.general)
+    change = (next(c for c in report.changes if not c.is_edited)
+              if case == "period" else report.changes[0])
+    worked, shown, row = check(formula, change)
+    assert worked == pytest.approx(shown, rel=0.01) and shown == pytest.approx(
+        row, rel=0.01), (
+        "formula %r works out to %.4g but states %.4g, and the row beside it "
+        "shows %.4g: the substituted line must evaluate to the number on "
+        "screen -- substitute the same quantities, in the units the line "
+        "names, that the rows display" % (formula.substituted, worked, shown, row))
 
 
 def test_heating_a_world_reports_the_temperature_he_actually_set(world):

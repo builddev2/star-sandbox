@@ -235,6 +235,38 @@ def test_the_encounter_cache_is_dropped_when_the_plan_changes(state):
     assert state.tool._encounter(state) is not first
 
 
+
+def test_the_encounter_cache_never_answers_for_another_target_or_craft(state, monkeypatch):
+    """The cache's TTL only bounds world drift; a new target or a new craft
+    is a different question and must be searched afresh, at once."""
+    from src.app.tools import _closest_approach_for_plan
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: 50_000)   # well inside the TTL
+    world = state.sim.world
+    names = [b.name for b in world.bodies]
+
+    def fresh():
+        index = world.index_of(state.tool.craft_id)
+        target = world.index_of(state.tool.target_id)
+        return _closest_approach_for_plan(world, index, target,
+                                          world.bodies[index].plan)["distance"]
+
+    state.select(world.bodies[_earth_index(state)].id)
+    state.tool._launch(state)
+    state.tool.target_id = _mars_id(state)
+    state.tool._encounter(state)
+    for change, apply in (
+            ("the target", lambda: setattr(state.tool, "target_id",
+                                           world.bodies[names.index("Jupiter")].id)),
+            ("the craft", lambda: (state.select(world.bodies[names.index("Venus")].id),
+                                   state.tool._launch(state)))):
+        apply()
+        got = state.tool._encounter(state)["distance"]
+        assert got == pytest.approx(fresh()), (
+            "after changing %s the encounter cache served %r instead of the fresh "
+            "closest approach %r: _encounter_key must include everything the search "
+            "reads (craft, target and plan); the TTL only covers world drift"
+            % (change, got, fresh()))
+
 def test_there_is_no_encounter_without_a_target(state):
     state.select(state.sim.world.bodies[_earth_index(state)].id)
     state.tool._launch(state)
@@ -588,6 +620,27 @@ def test_compare_plans_survives_the_target_being_deleted_mid_plan(state):
     state.sim.refresh()
     assert state.tool.compare_plans(state) is None
 
+
+
+def test_the_comparisons_transfer_is_the_plan_the_transfer_button_writes(state):
+    """compare_plans flies the Hohmann transfer in memory only; what it reports
+    must be what pressing "Work out the transfer" then actually loads."""
+    from src.app.tools import _closest_approach_for_plan
+    _click_body(state, "Earth")
+    craft = state.tool._launch(state)
+    state.tool.target_id = _mars_id(state)
+    compared = state.tool.compare_plans(state)
+    state.tool._plan_transfer(state)
+    world = state.sim.world
+    flown = _closest_approach_for_plan(world, world.index_of(craft.id),
+                                       world.index_of(state.tool.target_id), craft.plan)
+    written = (sum(abs(node.prograde) for node in craft.plan), flown["distance"])
+    reported = (compared["transfer_dv"], compared["transfer_miss"])
+    assert reported == pytest.approx(written, rel=1e-9), (
+        "the comparison's transfer (dv, miss) %r differs from the plan the Hohmann "
+        "button writes %r: compare_plans and _plan_transfer must build the same two "
+        "burns (same refine_window wait, same depart/arrive dv), or the panel "
+        "promises a transfer the button does not fly" % (reported, written))
 
 def test_comparing_and_drawing_plans_never_mutates_the_world(state):
     """Measuring a plan by flying it would corrupt the simulation -- the one
