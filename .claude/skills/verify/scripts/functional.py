@@ -447,6 +447,103 @@ def main():
         # exactly one frame of physics after the reset (the frame that handled F5)
         assert abs(world().time - st().days_per_second * H.FRAME_MS / 1000) < 1e-12, world().time
 
+    # --- view and display (runs before quit: window/fullscreen move every screen position) --
+    @flow("view_controls")
+    def _(o):
+        s, v, cam = st(), st().view, st().camera
+        toggles = {}
+        for cid, get, k in (("view.trails", lambda: v.show_trails, pygame.K_t),
+                            ("view.labels", lambda: v.show_labels, pygame.K_l),
+                            ("view.sizes", lambda: v.real_size, pygame.K_r),
+                            ("view.explain", lambda: s.explain.enabled, pygame.K_y)):
+            a0 = get(); H.click_control(app, cid); a1 = get(); H.key(app, k); a2 = get()
+            toggles[cid] = [a1 != a0, a2 == a0]          # flipped by the button, back by the key
+            assert a1 == (not a0) and a2 == a0, (cid, a0, a1, a2)
+        o["toggles"] = toggles
+        z = [cam.zoom]
+        H.click_control(app, "view.zoom", payload=1); z.append(cam.zoom)
+        H.key(app, pygame.K_MINUS); z.append(cam.zoom)
+        H.key(app, pygame.K_EQUALS); z.append(cam.zoom)
+        H.click_control(app, "view.home"); z.append(cam.zoom)
+        o["zoom"] = z
+        assert z[1] > z[0] and z[2] < z[1] and z[3] > z[2], z
+        assert abs(z[4] - z[0]) <= 1e-12 * z[0], "view.home did not restore the home zoom"
+        slider = H.find_control(app, "view.zoom_slider")
+        H.click(app, (slider.rect.centerx, slider.rect.top + 3))
+        o["slider_fraction_high"] = cam.zoom_fraction > 0.9
+        assert o["slider_fraction_high"], cam.zoom_fraction
+        H.key(app, pygame.K_h)
+        assert abs(cam.zoom - z[0]) <= 1e-12 * z[0], "H did not restore the home zoom"
+        empty = (app.ctx.width * 0.5, app.ctx.height * 0.45)
+        assert not app.ui.blocks((int(empty[0]), int(empty[1]))), empty
+        H.mouse_move(app, empty); H.step(app, 1)
+        zw = cam.zoom
+        H.post(pygame.MOUSEWHEEL, x=0, y=-1, flipped=False); H.step(app, 1)
+        o["wheel_zoomed_out"] = cam.zoom < zw
+        assert o["wheel_zoomed_out"], (zw, cam.zoom)
+        H.key(app, pygame.K_h)
+        help_seq = [s.help_visible]
+        H.click_control(app, "view.help"); help_seq.append(s.help_visible)
+        H.key(app, pygame.K_ESCAPE); help_seq.append(s.help_visible)
+        H.key(app, pygame.K_SLASH); help_seq.append(s.help_visible)
+        H.click(app, (2, app.ctx.height // 2)); help_seq.append(s.help_visible)
+        o["help"] = help_seq
+        assert help_seq == [False, True, False, True, False], help_seq
+        select_from_list("Earth")                                   # closes the list
+        e0 = s.inspector_expanded
+        H.click_control(app, "inspector.expand"); e1 = s.inspector_expanded
+        H.click_control(app, "inspector.expand"); e2 = s.inspector_expanded
+        o["inspector"] = [e0, e1, e2]
+        assert e1 != e0 and e2 == e0, o["inspector"]
+        H.key(app, pygame.K_b); b1 = s.show_body_list
+        H.click_control(app, "panel.bodies.close")
+        o["bodies_list"] = [b1, s.show_body_list]
+        assert b1 and not s.show_body_list, o["bodies_list"]
+        # explain panel: an edit burst, then quiet past SETTLE_MS, then close
+        select_from_list("Mars")
+        H.key(app, pygame.K_3)
+        H.click_control(app, "edit.step", payload=("mass", 3))
+        H.step(app, 30)
+        o["explain_report"] = s.explain.report is not None
+        assert o["explain_report"], "no explain report after an edit"
+        maths = H.find_control(app, "explain.maths")
+        o["maths_offered"] = maths is not None
+        if maths is not None:
+            H.click_control(app, "explain.maths"); m1 = s.show_maths
+            H.click_control(app, "explain.maths")
+            o["maths_toggle"] = [m1, s.show_maths]
+            assert m1 and not s.show_maths, o["maths_toggle"]
+        H.click_control(app, "explain.close")
+        o["explain_closed"] = s.explain.report is None
+        assert o["explain_closed"], "explain.close did not dismiss the report"
+        H.key(app, pygame.K_1)
+        # display: window size, fullscreen, grid -- each put back as it was found
+        ctx = app.ctx
+        o["display_enabled"] = {cid: (lambda c: None if c is None else bool(c.enabled))(
+            H.find_control(app, cid)) for cid in ("view.grid", "view.window", "view.fullscreen")}
+        size0, label0 = (ctx.width, ctx.height), ctx.window_size_label
+        labels = [label0]
+        H.click_control(app, "view.window", frames=2); labels.append(ctx.window_size_label)
+        changed = (ctx.width, ctx.height) != size0
+        for _ in range(8):
+            if ctx.window_size_label == label0:
+                break
+            H.key(app, pygame.K_w, frames=2); labels.append(ctx.window_size_label)
+        o["window_labels"] = labels
+        o["window_changed_then_restored"] = [changed, (ctx.width, ctx.height) == size0]
+        assert changed and (ctx.width, ctx.height) == size0, (labels, size0, ctx.width, ctx.height)
+        f0 = ctx.fullscreen
+        H.click_control(app, "view.fullscreen", frames=2); f1 = ctx.fullscreen
+        H.key(app, pygame.K_f, mod=pygame.KMOD_CTRL, frames=2); f2 = ctx.fullscreen
+        o["fullscreen"] = [f0, f1, f2, (ctx.width, ctx.height) == size0]
+        assert f1 != f0 and f2 == f0 and (ctx.width, ctx.height) == size0, o["fullscreen"]
+        if o["display_enabled"]["view.grid"]:
+            g0 = ctx.s
+            H.click_control(app, "view.grid", frames=2)
+            H.key(app, pygame.K_g, frames=2)
+            assert ctx.s == g0 and (ctx.width, ctx.height) == size0
+        o["after"] = snap()
+
     @flow("quit")
     def _(o):
         H.click_control(app, "app.quit")

@@ -2,7 +2,7 @@
 # verify.sh -- prove star-sandbox still works by driving the real App headless.
 #
 # usage: verify.sh [--quick|--full] [--numba|--no-numba|--both] [--out DIR] [--repo DIR] [--perf]
-#   --quick (default)  doctor; per kernel path: smoke 20 s, 18 functional flows + golden,
+#   --quick (default)  doctor; per kernel path: smoke 20 s, 19 functional flows + golden,
 #                      scenario events + golden, screenshots; then numba-vs-numpy comparison.
 #   --full             same, smoke 120 s, plus an x11 smoke under xvfb-run (if installed,
 #                      30 s, numba path) and the pytest suite (serial).

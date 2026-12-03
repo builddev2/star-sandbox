@@ -792,5 +792,109 @@
    "present": false
   },
   "ok": true
+ },
+ "view_controls": {
+  "obs": {
+   "after": {
+    "dialog": null,
+    "finite": true,
+    "kinds": {
+     "planet": 14,
+     "star": 1
+    },
+    "n": 15,
+    "names": [
+     "Callisto",
+     "Earth",
+     "Europa",
+     "Ganymede",
+     "Io",
+     "Jupiter",
+     "Mars",
+     "Mercury",
+     "Moon",
+     "Neptune",
+     "Saturn",
+     "Sun",
+     "Titan",
+     "Uranus",
+     "Venus"
+    ],
+    "paused": false,
+    "pos_sum": "<floats:2>",
+    "running": true,
+    "scenario": "solar_system",
+    "selected_id": 313,
+    "time_index": 5,
+    "time_label": "1 month/s",
+    "tool": "Look"
+   },
+   "bodies_list": [
+    true,
+    false
+   ],
+   "display_enabled": {
+    "view.fullscreen": true,
+    "view.grid": false,
+    "view.window": true
+   },
+   "explain_closed": true,
+   "fullscreen": [
+    false,
+    true,
+    false,
+    true
+   ],
+   "help": [
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "inspector": [
+    false,
+    true,
+    false
+   ],
+   "maths_offered": true,
+   "maths_toggle": [
+    true,
+    false
+   ],
+   "slider_fraction_high": true,
+   "toggles": {
+    "view.explain": [
+     true,
+     true
+    ],
+    "view.labels": [
+     true,
+     true
+    ],
+    "view.sizes": [
+     true,
+     true
+    ],
+    "view.trails": [
+     true,
+     true
+    ]
+   },
+   "wheel_zoomed_out": true,
+   "window_changed_then_restored": [
+    true,
+    true
+   ],
+   "window_labels": [
+    "Two thirds",
+    "Half screen",
+    "One third",
+    "Full width",
+    "Two thirds"
+   ],
+   "zoom": "<floats:5>"
+  },
+  "ok": true
  }
 }

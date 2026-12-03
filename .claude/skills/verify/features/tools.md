@@ -14,15 +14,19 @@
   planet, Gas giant, Star, Black hole) by `throw.preset` payload 0-5 or keys 2-6 while in
   Throw; drag-release aims and spawns (`LaunchTool._launch`); click without drag spawns at
   rest; `throw.circular`, `throw.target` / X. Star / Black hole presets: not driven.
-- Edit (`EditTool`): `edit.field` rows, `edit.step` (+/-, payload `(field, dir)`), Left/Right on
-  the picked row, `edit.lock` / K, U unlock all, `edit.collapse` / C. Setters live in
-  `src/edits.py`; the explain report in `src/explain.py`. Lock/collapse: not driven.
+- Edit (`EditTool`): `edit.field` rows, `edit.step` (+/-, payload `(field, +-notches)`),
+  Up/Down pick a row and Left/Right step it, `edit.lock` (payload field) / K on the picked row,
+  `edit.unlock_all` / U, `edit.collapse` / C (enabled for stars only; a hole gets no
+  Collapse button, only Unlock all). Setters live in `src/edits.py`; the explain report in
+  `src/explain.py` (panel: see view-and-display.md). Lock/unlock/collapse: not driven by any
+  flow.
 - Fly (`FlyTool`): `fly.launch` spawns a craft beside the selected body (`FlyTool._launch`);
   `fly.when` / `fly.prograde` / `fly.radial` steppers build a `Maneuver` plan
   (`src/maneuver.py`); Up/Down pick a row, Left/Right step it; `fly.hohmann` / M,
   `fly.direct` / A, `fly.clear` / N, `fly.refuel`. Hohmann/direct: not driven.
 - Measure (`MeasureTool`): click A, X then click B -> readout "Apart ..."
-  (`readout_lines`), P / `measure.time` starts `AppState.start_timer` (`src/measure.py`).
+  (`readout_lines`), P / `measure.time` starts `AppState.start_timer` (`src/measure.py`),
+  `measure.stop` ends it.
 - Undo: the game has none; `undo` records its absence.
 
 ## How to get to it (user POV)
