@@ -56,11 +56,12 @@ click_control`). Real handles (ids from `src/app/ui.py` and `src/app/tools.py`):
 | time | `time.slower`, `time.faster`, `time.pause` | `[` `]` Space |
 | tools | `tool.look/throw/edit/fly/measure` | 1 2 3 4 5 |
 | bodies | `panel.bodies`, `select.body` (payload id), `list.scroll`, `body.delete`, `body.stop`, `body.follow`, `body.flyto` | B, Tab, Del, 0, F |
-| throw | `throw.preset` (payload 0..5), drag in space to aim | 2..6 inside Throw |
-| edit | `edit.step` (payload (field, dir)), `edit.field`, `edit.lock`, `edit.collapse` | Left/Right, K, U, C |
-| fly | `fly.launch`, `fly.when` / `fly.prograde` / `fly.radial` steppers (payload +-1), `fly.target`, `fly.hohmann`, `fly.direct`, `fly.clear` | X, M, A, N, Up/Down + Left/Right |
-| view | `view.trails`, `view.labels`, `view.sizes`, `view.explain`, `view.help`, `view.home`, `view.zoom` (payload +-1) | T, L, R, Y, ?, H, + - |
-| measure | `measure.target`, `measure.time` | X then click, P |
+| throw | `throw.preset` (payload 0..5), `throw.circular`, `throw.target`, drag in space to aim | 2..6 inside Throw, Shift, X |
+| edit | `edit.step` (payload (field, +-notches), e.g. `("mass", 3)`), `edit.field`, `edit.lock` (payload field), `edit.unlock_all`, `edit.collapse` | Left/Right (Up/Down pick the row), K, U, C |
+| fly | `fly.launch`, `fly.when` / `fly.prograde` / `fly.radial` steppers (payload +-1), `fly.target`, `fly.hohmann`, `fly.direct`, `fly.clear`, `fly.refuel` | X, M, A, N, Up/Down + Left/Right |
+| view | `view.trails`, `view.labels`, `view.sizes`, `view.explain`, `view.help`, `view.home`, `view.zoom` (payload +-1), `view.zoom_slider`, `view.grid`, `view.window`, `view.fullscreen` | T, L, R, Y, ?, H, + -, (drag), G, W, Cmd+F; wheel zooms |
+| panels | `explain.close`, `explain.maths`, `inspector.expand`, `panel.bodies.close` | Esc closes help |
+| measure | `measure.target`, `measure.time`, `measure.stop` | X then click, P |
 | saves | `game.saves`, `slot.save` / `slot.load` / `slot.rename` (payload 1..3), `dialog.close` | S, Esc |
 | quit | `app.quit` (press twice; Esc disarms) | Cmd+Q, window close |
 
@@ -107,7 +108,7 @@ the machine runs other people's processes.
 | `breakit.sh` | `breakit.sh [--only a,b] [--out D]` | copies repo to OUT/<case>/tree, applies each mutation in its table, expects verify FAIL (clean copy: PASS); prints which checks caught it |
 | `doctor.py` | `doctor.py --repo R [--out F]` | preflight above |
 | `smoke.py` | `[STARSANDBOX_NO_NUMBA=1] smoke.py --repo R --out F --saves D [--driver dummy\|xvfb] [--seconds 20]` | real clock; every scenario x speeds 1 hr/s..10 yr/s, every tool hotkey, a throw per scenario; finite + `invariants.check_world`; quits via `pygame.QUIT` + `App.run()` |
-| `functional.py` | `[STARSANDBOX_NO_NUMBA=1] functional.py --repo R --out F --saves D` | 18 flows with in-script asserts (list in `features/README.md`) |
+| `functional.py` | `[STARSANDBOX_NO_NUMBA=1] functional.py --repo R --out F --saves D` | 19 flows with in-script asserts (list in `features/README.md`) |
 | `golden.py` | `golden.py check F.json` / `golden.py write F.json` | discrete facts of functional.json vs `golden/functional.json` |
 | `events.py` | `[STARSANDBOX_NO_NUMBA=1] events.py --repo R --out F [--golden golden/events.json] [--write-golden F]` | black_hole 40 d, solar_system 365 d, two_body 3650 d, no UI |
 | `screens.py` | `screens.py --repo R --outdir D [--frames 0,30,120,300]` | PNG per scenario per frame mark; fails on a blank frame |
@@ -137,6 +138,9 @@ golden/events.json`, then `verify.sh --quick` must pass on both paths; commit wi
 - numpy path is ~5x slower in functional (~23 s vs ~5 s); quick budget is dominated by the two
   20 s smokes.
 - `smoke` is wall-clock driven: frame counts differ run to run; never compare them.
+- Everything runs under SDL's dummy driver (xvfb in `--full`): a Mac's real display (Retina
+  scale, `view.grid`, which dummy draws disabled), real-window launch timing and first-frame
+  latency are not verified here. Say so rather than claiming them.
 - Absolute asserts alone miss numba-only drift: breakit's `numba-gravity-skew` (accelerations
   x(1+1e-6) in the compiled kernel) passed every functional flow and pixel-identical screens;
   only `golden-*` and `cmp-functional` / `cmp-events` caught it. Keep running `--both`.
