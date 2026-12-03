@@ -173,7 +173,6 @@ class WorldRenderer:
             if len(points) < 4:
                 continue
             projected = camera.world_to_screen_array(points)
-            # Cheap reject: a trail entirely off-screen costs nothing.
             if (projected[:, 0].max() < 0 or projected[:, 0].min() > width
                     or projected[:, 1].max() < 0 or projected[:, 1].min() > height):
                 continue

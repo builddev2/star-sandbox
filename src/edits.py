@@ -71,8 +71,6 @@ def edit_fields(body):
     return PLANET_EDIT_FIELDS
 
 
-# --- scrubbing --------------------------------------------------------------------
-
 def scrub_mass(mass, notches):
     """Logarithmic scrub: every notch is the same *ratio*, not the same amount.
 
@@ -110,8 +108,6 @@ def scrub_temperature(kelvin, notches):
                      units.MAX_TEMPERATURE_K))
 
 
-# --- reading ----------------------------------------------------------------------
-
 def body_density(world, index):
     return units.density_from_mass_radius(float(world.mass[index]),
                                           float(world.radius[index]))
@@ -130,8 +126,6 @@ def ignition_ratio(world, index):
         return float("inf")
     return units.STAR_MASS_THRESHOLD / mass
 
-
-# --- writing ----------------------------------------------------------------------
 
 def set_mass(world, index, mass):
     """Set mass so the radius follows, and the kind with it.
@@ -253,8 +247,6 @@ def cycle_material(world, index, step=1):
     set_material(world, index, materials.MATERIALS[(current + step) % len(keys)])
 
 
-# --- locking ----------------------------------------------------------------------
-#
 # A lock is a standing preference for *this* body rather than a session flag,
 # which is why it lives on the Body and not in this module: select away and back,
 # or leave the Edit tool and return, and it is still there.

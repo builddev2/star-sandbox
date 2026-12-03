@@ -94,8 +94,6 @@ def test_hypervelocity_impact_is_catastrophic():
     assert collisions.classify(world, c) == collisions.DISRUPT
 
 
-# --- cratering ejecta on accretion --------------------------------------------------
-
 def _accrete_impact(speed_kms, gap_factor=1.0, ratio=0.1):
     r = units.EARTH_RADIUS
     speed = speed_kms / units.AUD_TO_KMS

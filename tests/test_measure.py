@@ -19,8 +19,6 @@ def _pair(separation_au, vel_b=(0.0, 0.0), radius=0.0):
     return world
 
 
-# --- the ruler ---------------------------------------------------------------------
-
 def test_light_crosses_one_au_in_499_seconds():
     # Deleting the division by units.C makes this fail.
     s = measure.separation(_pair(1.0), 0, 1)
@@ -48,16 +46,12 @@ def test_sideways_motion_is_relative_speed_but_not_closing():
     assert s["relative"] == pytest.approx(0.02)
 
 
-# --- Kepler ------------------------------------------------------------------------
-
 def test_kepler_gives_a_year_at_one_au():
     world = scenarios.two_body()
     period, a = measure.kepler_period(world, 1, 0)
     assert a == pytest.approx(1.0, rel=1e-6)
     assert period == pytest.approx(365.256, rel=1e-4)
 
-
-# --- the timer ---------------------------------------------------------------------
 
 def _time(world, index, frame_days, laps=1, limit_days=3000.0):
     """Advance in frame-sized chunks, sampling once a chunk, like the app."""
@@ -166,7 +160,7 @@ def test_the_sun_is_not_in_orbit():
     timer = measure.PeriodTimer(world, 0)
     assert timer.attractor_id is None
     assert timer.status == "not in orbit"
-    timer.sample(world)                           # must not raise
+    timer.sample(world)
     assert timer.status == "not in orbit"
 
 
@@ -197,8 +191,6 @@ def test_a_body_captured_by_another_star_has_moved_on():
     timer.sample(world)
     assert timer.status == "moved on"
 
-
-# --- the lap-mean a (F1 + F2) ------------------------------------------------------
 
 def test_lap_a_and_lap_kepler_are_none_before_the_first_lap():
     # Deleting the __init__/_restart initialisation of lap_a makes this raise.
@@ -263,8 +255,8 @@ def test_the_moons_mass_no_longer_wanders_through_a_lap():
         mass = timer.mass_from_orbit(sim.world)
         assert mass is not None
         samples.append(mass)
-    assert samples == [samples[0]] * len(samples)          # no wander at all
-    assert samples[0] == pytest.approx(target, rel=0.02)   # right ballpark
+    assert samples == [samples[0]] * len(samples)
+    assert samples[0] == pytest.approx(target, rel=0.02)
 
 
 def test_a_too_fast_restart_drops_the_banked_lap():

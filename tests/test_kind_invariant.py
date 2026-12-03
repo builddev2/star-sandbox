@@ -64,8 +64,6 @@ def _assert_kind_follows_mass(world):
             "%r has %.3g M_sun" % (body, mass))
 
 
-# --- touching is not shattering ------------------------------------------------------
-
 @PROPERTY
 @given(big=_log_uniform(1e-12, 100.0),
        ratio=_log_uniform(1e-3, 1.0),
@@ -94,9 +92,6 @@ def test_pair_from_rest_at_contact_never_disrupts(big, ratio, mat_i, mat_j,
         "Q_R/Q* = %.3f" % (collisions.specific_impact_energy(world, c)
                           / collisions.threshold_of_target(world, c)))
 
-    # And the real pipeline agrees: whatever it decides -- a merger, which
-    # may throw off a crater's worth of ejecta, or a graze -- it is not a
-    # break-up.
     integrator = Integrator(world.capacity)
     integrator.refresh(world)
     _, event = collisions.CollisionResolver(seed=7).resolve(
@@ -116,8 +111,6 @@ def test_two_suns_touching_from_rest_merge():
     c = replace(collisions.find_collisions(world, world.pos.copy())[0], b=0.0)
     assert collisions.classify(world, c) == collisions.ACCRETE
 
-
-# --- what is left behind keeps the right kind ----------------------------------------
 
 def _head_on(world, big, small, r_i, r_j, speed):
     """Fire j straight through i's centre within one step, at ``speed``."""

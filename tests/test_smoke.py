@@ -234,8 +234,6 @@ def test_a_frame_at_native_retina_density_agrees_with_itself(app):
     assert (app.camera.width, app.camera.height) == (2 * w, 2 * h)
 
 
-# --- the interface, driven the way a mouse drives it ------------------------------
-
 def _press(pos):
     return pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1)
 
@@ -385,8 +383,6 @@ def test_the_app_survives_a_real_collision(app):
     assert world.n >= 1
 
 
-# --- resizing the real window ------------------------------------------------------
-
 def _resize(size):
     return pygame.event.Event(pygame.WINDOWSIZECHANGED, {"x": size[0], "y": size[1]})
 
@@ -408,8 +404,6 @@ def test_resizing_the_window_carries_through_the_whole_frame_loop(app):
     assert (app.stars.width, app.stars.height) == smaller
     assert app.state.running
 
-    # And the interface was rebuilt against the new size, so its buttons are
-    # somewhere a mouse can still reach them.
     screen = pygame.Rect(0, 0, *smaller)
     assert app.ui.controls
     assert all(screen.contains(c.rect) for c in app.ui.controls)

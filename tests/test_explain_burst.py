@@ -59,11 +59,9 @@ def test_a_held_stepper_produces_exactly_one_report(state):
     for _ in range(12):
         state.tool._scrub(state, 3)
 
-    # Still mid-burst: nothing has gone quiet.
     state.explain.settle(state.sim.world, pygame.time.get_ticks())
     assert state.explain.report is None
 
-    # Quiet for longer than the settle interval, and one report lands.
     state.explain.settle(state.sim.world,
                          pygame.time.get_ticks() + SETTLE_MS + 1)
     assert state.explain.report is not None

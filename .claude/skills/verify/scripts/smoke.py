@@ -45,7 +45,7 @@ def main():
             raise RuntimeError("asked for xvfb but SDL driver is %r" % res["sdl_driver"])
         if a.driver == "dummy" and res["sdl_driver"] != "dummy":
             raise RuntimeError("asked for dummy but SDL driver is %r" % res["sdl_driver"])
-        H.click_control(app, "start.new")                     # the opening menu, as a user
+        H.click_control(app, "start.new")
         scen_list = list(state_mod.SCENARIOS)
         tool_keys = list(tools.TOOLS)
         n_seg = len(scen_list) * len(SPEEDS)
@@ -53,7 +53,6 @@ def main():
         frames_total = 0
         for rep in range(1000):
             for scen in scen_list:
-                # Pick the scenario with the button, then Restart -- as a child would.
                 guard = 0
                 while app.state.scenario != scen:
                     H.click_control(app, "scenario.cycle"); guard += 1
@@ -65,10 +64,9 @@ def main():
                     while app.state.time_index > speed:
                         H.key(app, pygame.K_LEFTBRACKET)
                     assert app.state.time_index == speed
-                    # one tool per segment, and one throw from the Throw tool
                     H.key(app, tool_keys[(si + rep) % len(tool_keys)])
                     if si == 1:
-                        H.key(app, pygame.K_2)                    # Throw tool
+                        H.key(app, pygame.K_2)
                         cx, cy = app.ctx.width * 0.7, app.ctx.height * 0.3
                         H.drag(app, (cx, cy), (cx + 15, cy - 10))
                         H.key(app, pygame.K_1)

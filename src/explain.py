@@ -138,8 +138,6 @@ def snapshot(world):
     return Snapshot(bodies=bodies)
 
 
-# --- the report ---------------------------------------------------------------------
-
 #: Relative change below which a row is noise rather than news.  One percent is
 #: comfortably above float drift and comfortably below anything a scrub notch
 #: does: a single mass notch is 6%.
@@ -305,7 +303,6 @@ def diff(before, after, edited_id, field, max_ripple=MAX_RIPPLE, noise=NOISE):
         change = _change_for(before, after, body_id, noise, is_edited=False)
         if change is not None:
             ripple.append(change)
-    # Bucket by score (see the docstring above), then break ties by proximity.
     ripple.sort(key=lambda c: (-round(_score(c), 1), after.bodies[c.body_id].a))
     ripple = ripple[:max_ripple]
 
@@ -396,8 +393,6 @@ def _scaled(name, quantity, was, now):
     return "made %s %sx lighter" % (name, _plain_number(1.0 / ratio))
 
 
-# --- why ----------------------------------------------------------------------------
-#
 # A table rather than a chain of ifs, so adding a case is a row.  Keyed on
 # (field, direction, role):
 #
@@ -561,8 +556,6 @@ def why_lines(before, after, edited_id, field, changes, material_key="",
     return tuple(lines)
 
 
-# --- the maths ----------------------------------------------------------------------
-#
 # Two lines each: the relationship, then the same thing with his numbers in it.
 # The audience is eight and ahead of his age in maths, and a relationship with
 # nothing substituted into it is a thing to be told rather than a thing to

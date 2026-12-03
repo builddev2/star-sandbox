@@ -136,8 +136,6 @@ def test_bound_is_a_real_bool_even_with_numpy_inputs():
     assert type(el["bound"]) is bool
 
 
-# --- intercept solving --------------------------------------------------------------
-
 def test_propagate_matches_state_from_elements_after_a_known_fraction_of_a_period():
     mu = units.G * 1.0
     a, e = 1.0, 0.2
@@ -160,7 +158,6 @@ def test_propagate_moves_a_hyperbolic_body_along_its_own_path():
     pos1, vel1 = orbits.propagate(mu, pos, vel, 0.05)
     assert not np.allclose(pos1, pos), "a hyperbolic body must actually move"
 
-    # The propagated state must still lie on the same conic (same a, e).
     el1 = orbits.elements_from_state(mu, pos1, vel1)
     assert el1["a"] == pytest.approx(el0["a"], rel=1e-9)
     assert el1["e"] == pytest.approx(el0["e"], rel=1e-9)
@@ -238,9 +235,7 @@ def test_solve_intercept_leads_a_moving_target_onto_a_real_collision():
     t = result["flight_time"]
     assert t is not None and t > 0.0
 
-    # Fly the projectile forward exactly `t` days on its own solved orbit...
     proj_pos, _ = orbits.propagate(mu, launch, result["velocity"], t)
-    # ...and fly the real target forward the same amount, independently.
     real_target_pos, _ = orbits.propagate(mu, target_pos, target_vel, t)
     assert proj_pos == pytest.approx(real_target_pos, abs=1e-3)
 

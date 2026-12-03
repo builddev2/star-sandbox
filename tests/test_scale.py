@@ -24,7 +24,7 @@ def test_size_order_is_preserved_when_zoomed_out():
 
 def test_even_a_one_kilometre_rock_stays_visible():
     u = H / scale.REF_HEIGHT
-    tiny = _px(1.0 / units.AU_KM)          # a 1 km rock
+    tiny = _px(1.0 / units.AU_KM)
     assert tiny >= scale.FLOOR_MIN * u
     assert tiny >= 2.0, "debris must not vanish into a single pixel"
 
@@ -70,7 +70,6 @@ def test_true_scale_takes_over_continuously_when_zoomed_in():
         current = _px(r, zoom=10.0 ** exponent)
         assert current >= previous
         previous = current
-    # Far enough in, it is exactly true scale.
     huge = 1e11
     assert _px(r, zoom=huge) == pytest.approx(huge * r, rel=1e-12)
 
@@ -121,5 +120,4 @@ def test_a_craft_is_drawn_from_a_stand_in_radius_not_its_true_hull():
               kind=KIND_CRAFT)
     visual = scale.visual_radii(world)
     assert abs(float(visual[0]) - units.craft_apparent_radius()) < 1e-18
-    # The physics array is untouched.
     assert abs(float(world.radius[0]) - units.CRAFT_RADIUS) < 1e-18

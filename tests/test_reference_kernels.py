@@ -51,9 +51,6 @@ def _random_world(rng, n=None, spread=None, heavy=False):
     return w
 
 
-# --- find_collisions ------------------------------------------------------------
-
-
 def _ref_collisions(world, prev):
     """Pure-Python swept closest approach over every pair, as the docstring
     of find_collisions describes it.  Returns {(big, small): (s, v_rel, v_impact, b)}."""
@@ -124,7 +121,7 @@ def test_find_collisions_matches_pairwise_reference(seed):
                 b.no_collide_until = float(rng.choice([0.0, 1.0]))
         prev = w.pos.copy()
         w.pos[:n] += rng.normal(0, 0.3 * float(np.std(w.pos[:n]) + 1e-6), (n, 2))
-        if rng.random() < 0.2:                    # some bodies do not move
+        if rng.random() < 0.2:
             w.pos[:n // 2] = prev[:n // 2]
         _check_collisions(w, prev)
         hits += len(_ref_collisions(w, prev))
@@ -177,9 +174,6 @@ def test_find_collisions_hole_is_always_the_target():
     assert w.bodies[1].kind == KIND_BLACK_HOLE
     _check_collisions(w, prev)
     assert collisions.find_collisions(w, prev)[0].i == 1
-
-
-# --- dominant_attractor ---------------------------------------------------------
 
 
 def _ref_dominant(world, index):
@@ -258,16 +252,13 @@ def test_dominant_attractor_edge_cases():
     rock = materials.get("rock")
     w = World()
     w.add("a", rock, 1e-6, 1e-5, (0.0, 0.0), (0.0, 0.0))
-    assert orbits.dominant_attractor(w, 0) is None            # alone
-    w.add("b", rock, 1e-3, 1e-4, (0.0, 0.0), (0.0, 0.0))      # coincident
-    w.add("c", rock, 1e-5, 1e-5, (0.0, 0.0), (0.0, 0.0))      # coincident too
+    assert orbits.dominant_attractor(w, 0) is None
+    w.add("b", rock, 1e-3, 1e-4, (0.0, 0.0), (0.0, 0.0))
+    w.add("c", rock, 1e-5, 1e-5, (0.0, 0.0), (0.0, 0.0))
     w.add("d", rock, 1e-4, 1e-5, (1.0, 0.0), (0.0, 0.0))
     for i in range(w.n):
         assert orbits.dominant_attractor(w, i) == _ref_dominant(w, i)
     assert orbits.dominant_attractors(w) == [_ref_dominant(w, i) for i in range(w.n)]
-
-
-# --- tidal worst pair -----------------------------------------------------------
 
 
 class _Recorder:
@@ -345,13 +336,10 @@ def test_tidal_worst_pair_edge_cases():
     rock = materials.get("rock")
     w = World()
     w.add("star", materials.get("hydrogen"), 1.0, 0.00465, (0.0, 0.0), (0.0, 0.0))
-    assert not _check_tide(w)                                 # n == 1
-    # Two victims sitting exactly on the star: both ratios are infinite, and
-    # the first in victim order must win the tie.
+    assert not _check_tide(w)
     w.add("a", rock, 1e-9, 1e-6, (0.0, 0.0), (0.0, 0.0))
     w.add("b", rock, 1e-9, 1e-6, (0.0, 0.0), (0.0, 0.0))
     assert _check_tide(w)
-    # A star beside a star is never shredded; beside a hole it is.
     w2 = World()
     w2.add("s1", materials.get("hydrogen"), 1.0, 0.00465, (0.0, 0.0), (0.0, 0.0))
     w2.add("s2", materials.get("hydrogen"), 1.0, 0.00465, (0.01, 0.0), (0.0, 0.0))

@@ -53,7 +53,7 @@ def test_fast_body_passing_clean_through_is_still_caught():
         (1e-12, r * 0.01, (-100.0 * r, 0.0), (speed, 0.0)),
     ])
     prev = _stepped(world, 1.0)
-    assert np.linalg.norm(world.pos[1] - world.pos[0]) > 50 * r  # ended far away
+    assert np.linalg.norm(world.pos[1] - world.pos[0]) > 50 * r
     hits = collisions.find_collisions(world, prev)
     assert len(hits) == 1, "fast body tunnelled through the planet"
     assert hits[0].i == 0, "larger mass must be recorded first"
@@ -110,8 +110,6 @@ def test_event_immunity_expires():
     prev = _stepped(world, 1.0)
     assert len(collisions.find_collisions(world, prev)) == 1
 
-
-# --- impact geometry ----------------------------------------------------------------
 
 def test_impact_speed_folds_in_gravitational_focusing_even_at_zero_relative_speed():
     """Two bodies motionless relative to each other but already touching still

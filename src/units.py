@@ -15,12 +15,8 @@ layer stays testable without pygame.
 
 import math
 
-# --- The one constant everything else rests on -------------------------------------
-
 #: Gravitational constant in AU^3 / (solar mass * day^2).
 G = 2.959122082855911e-4
-
-# --- Length -------------------------------------------------------------------------
 
 AU_KM = 1.495978707e8
 AU_M = AU_KM * 1000.0
@@ -28,8 +24,6 @@ AU_M = AU_KM * 1000.0
 EARTH_RADIUS = 6371.0 / AU_KM        # AU, mean radius
 JUPITER_RADIUS = 69911.0 / AU_KM     # AU
 SUN_RADIUS = 695700.0 / AU_KM        # AU
-
-# --- Mass ---------------------------------------------------------------------------
 
 MSUN_KG = 1.98847e30
 
@@ -40,12 +34,8 @@ MOON_MASS = 3.6923e-8                # solar masses
 #: Below this mass hydrogen fusion never ignites: a brown dwarf, not a star.
 STAR_MASS_THRESHOLD = 0.08
 
-# --- Time ---------------------------------------------------------------------------
-
 SEC_PER_DAY = 86400.0
 DAYS_PER_YEAR = 365.25
-
-# --- Derived conversion factors -----------------------------------------------------
 
 #: 1 kg/m^3 expressed in solar masses per AU^3.
 KGM3_TO_SIM = AU_M ** 3 / MSUN_KG            # 1683.66
@@ -121,8 +111,6 @@ def disruption_threshold(radius, density, toughness=1.0):
     return strength / SPECIFIC_ENERGY_SI + gravity
 
 
-# --- Sphere geometry ----------------------------------------------------------------
-
 def radius_from_mass_density(mass, density):
     """Radius of a uniform sphere, all arguments in simulation units."""
     return (mass / (FOUR_THIRDS_PI * density)) ** (1.0 / 3.0)
@@ -179,8 +167,6 @@ def star_temperature(mass):
     return SUN_TEMPERATURE_K * math.sqrt(max(mass, 0.0))
 
 
-# --- Black holes --------------------------------------------------------------------
-#
 # A black hole is completely described by mass, angular momentum and charge (the
 # "no-hair" theorem).  Astrophysical holes carry no net charge -- the surrounding
 # plasma neutralises any imbalance almost at once -- so there are two real
@@ -278,8 +264,6 @@ def apparent_radius(mass):
     return SUN_RADIUS * max(float(mass), 0.0) ** APPARENT_RADIUS_EXP
 
 
-# --- Radiation and temperature ------------------------------------------------------
-#
 # Temperatures are in **kelvin**, not a sandbox-scaled unit.  Every source in the
 # literature is in kelvin, there is no natural AU/solar-mass/day temperature to
 # scale to, and the readout has to print a number a person recognises.  So this
@@ -325,8 +309,6 @@ def to_kgm3(density):
     arithmetic wants: specific heats are quoted per kilogram."""
     return density / KGM3_TO_SIM
 
-
-# --- Conversions to human-facing units ----------------------------------------------
 
 def to_earth_masses(mass):
     return mass / EARTH_MASS
@@ -379,8 +361,6 @@ def surface_gravity_g(mass, radius):
     """Surface gravity directly in Earth g's -- the number the inspector shows."""
     return to_g(surface_gravity(mass, radius))
 
-
-# --- Spacecraft ---------------------------------------------------------------------
 
 #: Length of a shuttle orbiter, metres.  The true hull size, used by the
 #: physics: a craft this small is enormously strong against a tide (see

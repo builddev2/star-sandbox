@@ -79,7 +79,7 @@ def test_launching_with_nothing_selected_does_nothing(state):
 
 def test_the_craft_is_whatever_craft_is_selected(state):
     state.select(state.sim.world.bodies[_earth_index(state)].id)
-    assert state.tool._craft(state) is None       # Earth is not a craft
+    assert state.tool._craft(state) is None
     state.tool._launch(state)
     assert state.tool._craft(state) is state.selected_body
 
@@ -175,9 +175,6 @@ def test_the_hohmann_button_plans_two_burns_to_the_target(state, ui):
     assert units.to_ms(craft.plan[0].prograde) > 2000.0
 
 
-# --- the overlay --------------------------------------------------------------------
-
-
 def _font():
     from src.render.pixelfont import PixelFont
     return PixelFont(18)
@@ -194,7 +191,7 @@ def _painted(surface):
 
 def test_the_overlay_draws_nothing_and_raises_nothing_without_a_craft(state):
     surface = pygame.Surface(SIZE)
-    state.tool.draw_overlay(surface, state, _font())          # must not raise
+    state.tool.draw_overlay(surface, state, _font())
 
 
 def test_the_overlay_draws_the_predicted_orbit_of_a_planned_burn(state):
@@ -215,7 +212,6 @@ def test_the_overlay_draws_a_craft_with_no_plan_at_all(state):
     surface = pygame.Surface(SIZE)
     before = _painted(surface)
     state.tool.draw_overlay(surface, state, _font())
-    # The current orbit and the fuel readout are drawn even with no node.
     assert _painted(surface) != before
 
 
@@ -267,8 +263,8 @@ def test_the_overlay_survives_the_target_being_deleted(state):
     world.remove(world.index_of(state.tool.target_id))
     state.sim.refresh()
     surface = pygame.Surface(SIZE)
-    state.tool.draw_overlay(surface, state, _font())          # must not raise
-    assert state.tool.target_id is None                        # lock cleared
+    state.tool.draw_overlay(surface, state, _font())
+    assert state.tool.target_id is None
 
 
 def test_the_transfer_aims_at_the_targets_mean_radius_not_where_it_happens_to_be():
@@ -298,7 +294,6 @@ def test_the_transfer_aims_at_the_targets_mean_radius_not_where_it_happens_to_be
     app.tool._plan_transfer(app)
     assert len(craft.plan) == 2
 
-    # Fly the whole plan.
     while craft.plan and sim.world.time < 2000.0:
         sim.advance(5.0, budget_s=2.0)
     assert craft.plan == ()
@@ -312,7 +307,6 @@ def test_the_transfer_aims_at_the_targets_mean_radius_not_where_it_happens_to_be
         mu, sim.world.pos[mars] - sim.world.pos[0],
         sim.world.vel[mars] - sim.world.vel[0])["a"]
 
-    # The craft should end on an orbit the size of Mars's, within a few percent.
     assert abs(a_final - mars_a) / mars_a < 0.05
 
 
@@ -328,11 +322,8 @@ def test_planning_a_transfer_from_a_degenerate_orbit_does_nothing_quietly(state)
     world.pos[index] = world.pos[0]
     world.vel[index] = world.vel[0]
     state.sim.refresh()
-    state.tool._plan_transfer(state)              # must not raise
+    state.tool._plan_transfer(state)
     assert craft.plan == ()
-
-
-# --- the flow a person actually follows ---------------------------------------------
 
 
 def _click_body(state, name):
@@ -444,9 +435,6 @@ def test_every_disabled_fly_button_says_what_is_missing(state, ui):
             "%s is disabled and explains nothing: %r" % (control.id, control.label)
 
 
-# --- the craft's row is resolved from the craft, never from the selection ------------
-
-
 def test_clicking_empty_space_after_launching_does_not_crash(state):
     """The reported crash.  Clicking empty space deselects, and the overlay
     was still resolving the craft's row from the selection -- which is then
@@ -460,7 +448,7 @@ def test_clicking_empty_space_after_launching_does_not_crash(state):
                                            button=1), state)
     assert state.selected_id is None
     surface = pygame.Surface(SIZE)
-    state.tool.draw_overlay(surface, state, _font())      # must not raise
+    state.tool.draw_overlay(surface, state, _font())
 
 
 def test_the_transfer_is_computed_from_the_craft_not_from_the_selection(state):
@@ -471,11 +459,11 @@ def test_the_transfer_is_computed_from_the_craft_not_from_the_selection(state):
     craft = state.tool._launch(state)
     state.tool.target_id = _mars_id(state)
 
-    state.tool._plan_transfer(state)                       # craft selected
+    state.tool._plan_transfer(state)
     from_craft = [round(_u.to_ms(n.prograde)) for n in craft.plan]
 
     craft.plan = ()
-    _click_body(state, "Jupiter")                          # merely looking
+    _click_body(state, "Jupiter")
     state.tool._plan_transfer(state)
     while_looking = [round(_u.to_ms(n.prograde)) for n in craft.plan]
 
@@ -503,9 +491,6 @@ def test_the_craft_index_is_none_when_there_is_no_craft(state):
     assert state.tool._craft_index(state) is None
     craft = state.tool._launch(state)
     assert state.tool._craft_index(state) == state.sim.world.index_of(craft.id)
-
-
-# --- aiming straight at the target: the lesson ---------------------------------------
 
 
 def test_the_direct_plan_costs_about_the_same_as_the_transfer(state):
@@ -601,7 +586,7 @@ def test_compare_plans_survives_the_target_being_deleted_mid_plan(state):
     world = state.sim.world
     world.remove(world.index_of(state.tool.target_id))
     state.sim.refresh()
-    assert state.tool.compare_plans(state) is None      # must not raise
+    assert state.tool.compare_plans(state) is None
 
 
 def test_comparing_and_drawing_plans_never_mutates_the_world(state):
@@ -635,7 +620,7 @@ def test_comparing_and_drawing_plans_never_mutates_the_world(state):
 
 def test_pressing_a_with_no_craft_does_nothing(state):
     event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0)
-    state.tool.on_event(event, state)                   # must not raise
+    state.tool.on_event(event, state)
     assert state.tool._craft(state) is None
 
 
@@ -651,7 +636,7 @@ def test_pressing_a_with_no_target_does_nothing(state, monkeypatch):
     calls = []
     monkeypatch.setattr(state.tool, "_aim_direct", lambda s: calls.append(s))
     event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0)
-    state.tool.on_event(event, state)                   # must not raise
+    state.tool.on_event(event, state)
     assert craft.plan == ()
     assert calls == []
 
@@ -676,7 +661,7 @@ def test_a_craft_stopped_dead_produces_no_direct_plan(state):
     assert compare["direct_dv"] is None
 
     surface = pygame.Surface(SIZE)
-    state.tool.draw_overlay(surface, state, _font())     # must not raise
+    state.tool.draw_overlay(surface, state, _font())
 
 
 def test_pressing_a_sets_a_single_burn_direct_plan(state):

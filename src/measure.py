@@ -194,9 +194,6 @@ class PeriodTimer:
             fraction = ((done + 1) * TWO_PI - before) / (after - before)
             self.laps.append(self._last_time + fraction * gap)
             done += 1
-            # Freeze this lap's time-weighted mean a, and the Kepler period
-            # it implies at this crossing's masses, then start the next lap's
-            # accumulation clean.
             mean_a = self._a_accum / self._gap_accum
             self.lap_a = mean_a
             mu = units.G * float(world.mass[attractor] + world.mass[index])

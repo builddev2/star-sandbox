@@ -61,7 +61,6 @@ def test_timing_is_disabled_and_says_why_with_nothing_selected(state):
 
 
 def test_the_button_starts_timing_the_selection(state):
-    # Deleting the measure.time branch of perform makes this fail.
     state.select(_body(state, "Mars").id)
     time = _controls(state)["measure.time"]
     assert time.enabled and time.hotkey == "P"
@@ -72,7 +71,6 @@ def test_the_button_starts_timing_the_selection(state):
 
 
 def test_the_target_button_arms_picking(state):
-    # Deleting the measure.target branch of perform makes this fail.
     target = _controls(state)["measure.target"]
     assert state.tool.perform(target, state)
     assert state.tool.picking_target
@@ -126,7 +124,6 @@ def test_the_keys_are_documented():
 
 @pytest.mark.parametrize("name", ["measure", "clock"])
 def test_the_new_icons_draw_something(name):
-    # Deleting either draw_icon branch leaves the surface blank.
     from src.render.widgets import draw_icon
     surface = pygame.Surface((24, 24))
     surface.fill((0, 0, 0))
@@ -225,8 +222,6 @@ def test_a_line_is_drawn_between_the_two():
     assert sum(lit) > 150
 
 
-# --- F3: closing vs opening --------------------------------------------------------
-
 def _radial_pair_state(vel_b):
     """A at the origin, B one AU out on +x, moving along that same line."""
     pygame.init()
@@ -242,20 +237,16 @@ def _radial_pair_state(vel_b):
 
 
 def test_a_target_moving_closer_reads_closing():
-    # Swapping "Closing"/"Opening" in readout_lines makes this fail.
     texts = _texts(_radial_pair_state((-0.01, 0.0)))
     line = next(t for t in texts if t.startswith(("Closing", "Opening")))
     assert line.startswith("Closing at")
 
 
 def test_a_target_moving_away_reads_opening():
-    # Swapping "Closing"/"Opening" in readout_lines makes this fail.
     texts = _texts(_radial_pair_state((0.01, 0.0)))
     line = next(t for t in texts if t.startswith(("Closing", "Opening")))
     assert line.startswith("Opening at")
 
-
-# --- F5: a signed comparison against Kepler ----------------------------------------
 
 def test_measured_faster_than_kepler_says_so():
     """2-day frames on an e=0.8 orbit measure a shade short of the lap-mean
@@ -273,8 +264,6 @@ def test_measured_faster_than_kepler_says_so():
     texts = _texts(st)
     assert any(t.endswith("% faster than Kepler") for t in texts)
 
-
-# --- F1 + F2: the readout uses the lap's frozen values, not the live ones ----------
 
 def test_the_readout_uses_the_lap_values_once_one_exists():
     """Sun-perturbed Moon: well into the lap after the first one, the live
@@ -301,8 +290,6 @@ def test_the_readout_uses_the_lap_values_once_one_exists():
     texts = _texts(st)
     assert ("Kepler says %s" % hud.format_period(st.period_timer.lap_kepler)) in texts
 
-
-# --- a too-fast restart drops the banked lap ---------------------------------------
 
 def test_after_a_restart_kepler_is_the_live_prediction():
     """Complete a lap, go too fast (banking a stale Kepler number), quadruple
@@ -332,8 +319,6 @@ def test_after_a_restart_kepler_is_the_live_prediction():
     texts = _texts(st)
     assert ("Kepler says %s" % hud.format_period(live)) in texts
 
-
-# --- F6: the attractor being gone reads differently from never having one ---------
 
 def test_the_attractor_being_deleted_reads_differently_from_never_orbiting():
     """The Sun (no attractor from the start) keeps the old wording; a body

@@ -59,7 +59,6 @@ def test_snapshot_carries_the_substance_and_the_hole_dials(world):
     assert earth.material == "Rock"
     assert earth.material_key == "rock"
     assert earth.vapour_k > 1000.0
-    # Not a hole, so both dials read zero rather than being absent.
     assert earth.spin == 0.0 and earth.disk == 0.0
 
 
@@ -72,8 +71,6 @@ def test_an_unbound_body_has_no_period(world):
     assert mercury.bound is False
     assert mercury.period == 0.0
 
-
-# --- the diff -----------------------------------------------------------------------
 
 def double_the_sun(world):
     """The worked example the spec is built around.  Returns (before, after)."""
@@ -149,8 +146,6 @@ def test_the_edited_bodys_own_rows_are_the_ones_that_moved(world):
     assert "Mass" in sun
     assert sun["Mass"].after == pytest.approx(2.0 * sun["Mass"].before, rel=1e-9)
     assert sun["Mass"].format == "mass"
-    # Density was held constant, so radius followed mass.  Density did not move
-    # and must not be listed.
     assert "Density" not in sun
 
 
@@ -230,11 +225,8 @@ def test_temperature_rows_use_equilibrium_not_the_instantaneous_value(world):
     earth_id = id_of(world, "Earth")
     assert later.bodies[earth_id].eq_temperature == pytest.approx(
         settled.bodies[earth_id].eq_temperature, rel=0.01)
-    # The instantaneous value, meanwhile, has fallen a long way.
     assert later.bodies[earth_id].temperature < 0.9 * hot
 
-
-# --- why ----------------------------------------------------------------------------
 
 def test_doubling_the_sun_explains_the_ripple_not_the_edit(world):
     report = explain.diff(*double_the_sun(world), id_of(world, "Sun"), "mass")
@@ -343,8 +335,6 @@ def test_role_is_decided_by_id_when_two_bodies_share_a_name(world):
     earth_id = id_of(world, "Earth")
     mercury_id = id_of(world, "Mercury")
 
-    # Two bodies called "Debris".  The one the Change is about is bound to
-    # Mercury; the decoy, sharing its name, is bound to the Sun.
     loose = dataclasses.replace(snap.bodies[earth_id], name="Debris",
                                 attractor_id=mercury_id)
     decoy = dataclasses.replace(snap.bodies[mercury_id], name="Debris",
@@ -353,8 +343,6 @@ def test_role_is_decided_by_id_when_two_bodies_share_a_name(world):
                                      earth_id: loose, mercury_id: decoy})
     moved = (explain.Row("One lap", 365.0, 300.0, "period"),)
 
-    # The Change is about the loose one, which the Sun does not hold -- so
-    # the role is "self", however many same-named bodies the Sun does hold.
     about_loose = explain.Change(body_id=earth_id, name="Debris",
                                  is_edited=False, rows=moved)
     assert explain._role(after, sun_id, (about_loose,)) == "self"
@@ -377,8 +365,6 @@ def test_no_edit_falls_through_to_silence():
                     "no line for %s/%s/%s" % (field, direction, role)
 
 
-# --- the maths ----------------------------------------------------------------------
-
 def test_the_period_formula_evaluates_to_the_number_beside_it(world):
     """The substituted line is not decoration: worked in the simulation's own
     units it must come out at the figure the rows above it show, or the panel
@@ -395,7 +381,6 @@ def test_the_period_formula_evaluates_to_the_number_beside_it(world):
 
     subject = next(c for c in report.changes if not c.is_edited)
     lap = {r.label: r for r in subject.rows}["One lap"]
-    # The formula says whose orbit it is working, and lands on that period.
     assert formula.substituted.startswith(subject.name + ":")
     assert ("%d days" % round(lap.after)) in formula.substituted
 

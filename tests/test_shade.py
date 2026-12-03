@@ -34,8 +34,6 @@ def _at(surface, dx, dy):
     return surface.get_at((c + int(dx), c + int(dy)))
 
 
-# --- noise ---------------------------------------------------------------------
-
 def test_fbm_is_deterministic_and_in_range():
     xs, ys = np.meshgrid(np.linspace(0, 1, 40), np.linspace(0, 1, 40))
     a = shade.fbm(xs, ys, seed=3)
@@ -46,8 +44,6 @@ def test_fbm_is_deterministic_and_in_range():
     assert a.min() >= 0.0 and a.max() <= 1.0
     assert a.std() > 0.02, "flat noise is no noise"
 
-
-# --- the ladder ------------------------------------------------------------------
 
 def test_small_sprites_are_shaded_at_their_own_size():
     for px in (1, 2, 7, shade.LADDER_START):
@@ -62,15 +58,12 @@ def test_big_sprites_are_shaded_at_a_rung_and_never_above_the_cap():
     assert shade.shade_radius(100) == shade.shade_radius(int(100 * 1.18))
 
 
-# --- the rim ---------------------------------------------------------------------
-
 def test_the_rim_is_antialiased():
     surf = shade.sphere(20, 0.0, TONES, "cratered", seed=1)
     assert surf.get_size() == (41, 41)
     assert _at(surf, 18, 0)[3] == 255
     assert 0 < _at(surf, 20, 0)[3] < 255
     assert 0 < _at(surf, 0, 20)[3] < 255
-    # The corners, two pixels outside the disc diagonally, are nothing.
     assert surf.get_at((0, 0))[3] == 0
     assert surf.get_at((40, 40))[3] == 0
 
@@ -92,8 +85,6 @@ def test_a_one_pixel_body_is_still_a_sprite():
         assert surf.get_size() == (2 * px + 1, 2 * px + 1)
         assert _at(surf, 0, 0)[3] == 255
 
-
-# --- lighting --------------------------------------------------------------------
 
 def test_the_lit_side_faces_the_light():
     surf = shade.sphere(30, 0.0, TONES, "cratered", seed=1)
@@ -122,8 +113,6 @@ def test_the_limb_is_darker_than_the_centre():
     # so only limb darkening separates them.
     assert _lum(_at(surf, 0, 38)) < _lum(_at(surf, 0, 4))
 
-
-# --- size-dependent ambient: a small dot has no room for a night side ------------
 
 def test_a_tiny_dot_has_no_dark_side():
     """At px=5 there is no room for a terminator: the darkest pixel inside
@@ -157,8 +146,6 @@ def test_a_big_body_still_keeps_a_real_night_side():
     darkest, brightest = min(lums), max(lums)
     assert darkest < 0.20 * brightest
 
-
-# --- Jupiter's bands and Earth's oceans -------------------------------------------
 
 def test_jupiter_bands_are_clearly_visible():
     """Measures the *albedo* directly, not a lit sphere: sampling a lit disc
@@ -197,8 +184,6 @@ def test_earth_is_mostly_ocean():
     assert 0.55 <= fraction <= 0.80
 
 
-# --- styles and sizes ---------------------------------------------------------------
-
 @pytest.mark.parametrize("style", STYLES)
 @pytest.mark.parametrize("px", (3, 40, 600))
 def test_every_style_renders_at_every_size(style, px):
@@ -232,8 +217,6 @@ def test_an_unknown_style_is_a_plain_ball_not_an_error():
     assert _at(surf, 0, 0)[3] == 255
 
 
-# --- atmosphere --------------------------------------------------------------------
-
 def test_an_atmosphere_adds_a_halo_outside_the_rim():
     px = 30
     bare = shade.sphere(px, 0.0, TONES, "cratered", seed=1)
@@ -261,8 +244,6 @@ def test_the_atmosphere_rim_pixel_is_not_a_dark_ring():
     assert _lum(rim) > 20
     assert rim[2] > _at(bare, px, 0)[2]
 
-
-# --- stars -----------------------------------------------------------------------
 
 def test_a_star_is_opaque_everywhere_because_it_is_blitted_additively():
     surf = shade.star(20, (255, 244, 220))

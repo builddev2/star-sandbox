@@ -372,8 +372,6 @@ class CollisionResolver:
         self.rng = np.random.default_rng(seed)
         self._next_event_id = 1
 
-    # --- outcomes --------------------------------------------------------------
-
     def graze(self, world, c):
         """A glancing blow: both bodies survive, deflected and lightly mixed.
 
@@ -606,7 +604,6 @@ class CollisionResolver:
         dj = units.density_from_mass_radius(mj, float(world.radius[j]))
         density = (mi * di + mj * dj) / total
 
-        # How badly did the impact overshoot what held the target together?
         q_r = specific_impact_energy(world, c)
         q_star = threshold_of_target(world, c)
         q_ratio = max(q_r / q_star, 1.0) if q_star > 0.0 else 1.0
@@ -615,7 +612,6 @@ class CollisionResolver:
         room = world.capacity - (world.n - 2)
         count = int(min(wanted, MAX_FRAGMENTS, room))
         if count < MIN_FRAGMENTS:
-            # A two-piece "shattering" reads as a bug, not a break-up.
             merge(world, c)
             return []
 
@@ -665,7 +661,6 @@ class CollisionResolver:
         positions = centre + directions * (FRAGMENT_RING * r_big)
         velocities = drift + directions * speeds[:, None]
 
-        # Correct so total momentum is exactly what it was before the impact.
         error = (masses[:, None] * velocities).sum(axis=0) - momentum
         velocities -= error / total
 
@@ -689,8 +684,6 @@ class CollisionResolver:
             body.no_collide_until = world.time + IMMUNITY_RADII * r_big / max(v_esc, 1e-12)
             made.append(world.index_of(body.id))
         return made
-
-    # --- driver ----------------------------------------------------------------
 
     def resolve(self, world, integrator, prev_pos):
         """Detect and resolve every collision from the step just taken.

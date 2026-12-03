@@ -66,7 +66,6 @@ class App:
         self.state = AppState(Simulation(), self.camera, ViewSettings(), store=self.store)
         self.state.on_resize(self.ctx)
         self.state.set_tool(SelectTool)
-        # Opens onto New / Load / Quit, with the solar system frozen behind it.
         self.state.open_start()
         # Lay the buttons out once before the first event, so a click landing in
         # the opening frame hits a button rather than falling through to space.
@@ -106,7 +105,6 @@ class App:
             self._build_render_stack()
 
         state = self.state
-        # Held steppers keep firing between clicks; this is where they fire.
         self.ui.update(state, self.ctx)
 
         # What a throw can actually hit is what the eye can see: refreshed
@@ -123,7 +121,6 @@ class App:
         frame_dt = self.clock.tick(60) / 1000.0
         state.sim.advance(state.days_per_second * frame_dt)
         state.sim.update_trails()
-        # The orbit timer, on the same once-a-frame grain as the trails.
         state.sample_timer()
         state.explain.settle(state.sim.world, pygame.time.get_ticks())
         state.camera.update_follow(state.sim.world)

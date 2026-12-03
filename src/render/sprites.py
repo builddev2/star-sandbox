@@ -77,8 +77,6 @@ GLOW_FULL_K = 3000.0
 #: frame, which is precisely what the cache exists to prevent.
 GLOW_TEMP_STEP = 100.0
 
-# --- black holes --------------------------------------------------------------
-#
 # Everything below is a multiple of the drawn *shadow* radius -- the dark disc
 # an observer actually sees, which light bending magnifies to sqrt(27)/2 horizon
 # radii.  The horizon itself is never drawn: it is 2.6x smaller and, at any zoom
@@ -232,7 +230,6 @@ def _make_black_hole(px, spin, disk, seed, ss=1):
     #    makes the disk's far side emerge from behind it.
     pygame.draw.circle(surface, (0, 0, 0, 255), centre, px)
 
-    # 6. The photon ring, right at the shadow's edge.
     pygame.draw.circle(surface, _PHOTON_RING + (255,), centre, px,
                        ss if detailed else 0)
     if not detailed:
@@ -243,8 +240,6 @@ def _make_black_hole(px, spin, disk, seed, ss=1):
     return surface
 
 
-# --- spacecraft ---------------------------------------------------------------
-#
 # Not authored art and not a glyph: the same rule render/widgets.py follows for
 # its icons.  There is no font with a shuttle in it, and a missing glyph would
 # render as a box.
@@ -302,18 +297,15 @@ def _make_craft(px, heading, ss=1):
         point(0.30, 0.0), point(-0.70, 1.05), point(-0.95, 1.05),
         point(-0.95, -1.05), point(-0.70, -1.05),
     ])
-    # Vertical stabiliser, seen from the side the flat model gives us.
     pygame.draw.polygon(surface, _CRAFT_TRIM, [
         point(-0.62, 0.0), point(-0.95, 0.62), point(-1.00, 0.60),
         point(-0.86, 0.0),
     ])
-    # Fuselage: blunt nose, straight body.
     pygame.draw.polygon(surface, _CRAFT_HULL, [
         point(1.00, 0.10), point(0.86, 0.26), point(-0.86, 0.30),
         point(-0.95, 0.0), point(-0.86, -0.30), point(0.86, -0.26),
         point(1.00, -0.10),
     ])
-    # Thermal tile along the underside, and the flight deck windows.
     pygame.draw.polygon(surface, _CRAFT_TILE, [
         point(1.00, -0.10), point(0.86, -0.26), point(-0.86, -0.30),
         point(-0.95, 0.0), point(-0.90, -0.02), point(0.90, -0.02),
@@ -404,8 +396,6 @@ def _make_body(material, seed, px, lit_angle, is_star, glow_k=0.0, look=None):
     return shade.sphere(px, lit_angle, (dark, mid, light), style, seed, atmosphere)
 
 
-# --- rings ----------------------------------------------------------------------
-
 #: Inner and outer edge of the ring system, the gap, and the vertical squash,
 #: all in planet radii.  Saturn's real rings run 1.24..2.27 radii with the
 #: Cassini division at 1.95; the squash is the same near-edge-on view the
@@ -436,7 +426,6 @@ def _ring_surfaces_at(rung, tones, seed, lit_angle):
     density = shade.fbm(t, np.zeros_like(t), seed + 41, octaves=3, cells=8)
     alpha = (0.35 + 0.5 * density) * band
     alpha = alpha * (1.0 - shade._smoothstep(0.06, 0.02, np.abs(rr - RING_GAP)))
-    # Soft edges, one ring-unit-pixel wide.
     edge = np.minimum(np.clip((rr - RING_INNER) * rung, 0, 1),
                       np.clip((RING_OUTER - rr) * rung, 0, 1))
     alpha = alpha * edge

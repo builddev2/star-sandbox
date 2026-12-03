@@ -48,8 +48,6 @@ class World:
         self._next_id = 1
         self.time = 0.0                 # days since the scenario started
 
-    # --- membership ------------------------------------------------------------------
-
     def add(self, name, material, mass, radius, pos, vel,
             kind=KIND_PLANET, seed=0, temperature=None, look=None):
         """Append a body.  Returns the Body, or None if the world is full.
@@ -141,8 +139,6 @@ class World:
         self._by_id.clear()
         self.time = 0.0
 
-    # --- views -----------------------------------------------------------------------
-
     @property
     def positions(self):
         return self.pos[:self.n]
@@ -162,8 +158,6 @@ class World:
     @property
     def temperatures(self):
         return self.temperature[:self.n]
-
-    # --- diagnostics -----------------------------------------------------------------
 
     def total_momentum(self):
         n = self.n

@@ -156,8 +156,6 @@ class Metrics:
         self.transport_h = 2 * self.btn_h + 3 * self.gap
         self.radius = 2
 
-    # --- reserved bands ---------------------------------------------------------
-
     @property
     def transport_y(self):
         """Top of the bottom control bar."""
@@ -173,8 +171,6 @@ class Metrics:
         """Last y a floating panel may use without covering the control bar."""
         return self.transport_y - self.gap
 
-    # --- measuring --------------------------------------------------------------
-
     def button_width(self, control):
         """Width a button needs to show everything it carries."""
         if control.compact:
@@ -188,8 +184,6 @@ class Metrics:
         return width
 
 
-# --- panels ---------------------------------------------------------------------
-
 def draw_panel(surface, rect, title=None, font=None):
     """A translucent slab with a hairline border, optionally titled."""
     box = pygame.Surface(rect.size, pygame.SRCALPHA)
@@ -199,8 +193,6 @@ def draw_panel(surface, rect, title=None, font=None):
     if title and font is not None:
         font.draw(surface, rect.x + 4, rect.y + 2, title, palette.TEXT_DIM)
 
-
-# --- buttons --------------------------------------------------------------------
 
 def draw_button(surface, font, control, hovered=False, pressed=False):
     """Draw one control in whichever state it is in.
@@ -403,8 +395,6 @@ def draw_bar(surface, rect, fraction, colour, bg=None):
     pygame.draw.rect(surface, palette.BUTTON_EDGE, rect, 1)
 
 
-# --- tooltips -------------------------------------------------------------------
-
 def draw_tooltip(surface, font, text, anchor, prefer_above=True):
     """A one-line explanation pinned near ``anchor``, kept on screen.
 
@@ -432,8 +422,6 @@ def draw_tooltip(surface, font, text, anchor, prefer_above=True):
     font.draw(surface, rect.x + pad, rect.y + pad // 2, text, palette.TEXT)
     return rect
 
-
-# --- icons ----------------------------------------------------------------------
 
 def _chevron(surface, colour, cx, cy, size, direction):
     """A single > drawn as two lines, pointing whichever way is asked."""
@@ -618,7 +606,6 @@ def draw_icon(surface, name, rect, colour):
         pygame.draw.aacircle(surface, colour, (cx, cy), max(1, r - 2), 1)
         surface.set_at((cx, cy), colour)
     elif name == "fly":
-        # A shuttle in profile: nose right, delta wing back-left, tail fin up.
         pygame.draw.polygon(surface, colour, [
             (rect.right - 2, cy), (cx, cy - h // 4), (x, cy - h // 4),
             (x + w // 6, cy), (x, cy + h // 4), (cx, cy + h // 4),
@@ -626,7 +613,6 @@ def draw_icon(surface, name, rect, colour):
         pygame.draw.line(surface, colour, (x + w // 5, cy),
                          (x + w // 5, cy - h // 3), 1)
     elif name == "measure":
-        # A ruler: a bar with ticks along its top edge, every other one longer.
         bar = pygame.Rect(x, cy - h // 4, w, max(3, h // 2))
         pygame.draw.rect(surface, colour, bar, 1)
         for k in range(1, 5):

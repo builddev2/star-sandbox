@@ -46,8 +46,6 @@ def retina():
     pygame.display.quit()
 
 
-# --- the numbers ----------------------------------------------------------------
-
 def test_the_smallest_window_is_smaller_than_a_third_of_a_laptop_screen():
     """Otherwise the one-third preset clamps back up and stops being one third."""
     third = preset_size(LAPTOP, 1 / 3)
@@ -74,8 +72,6 @@ def test_clamp_holds_a_window_between_the_floor_and_the_screen():
     assert clamp_window((9999, 9999), LAPTOP) == LAPTOP
     assert clamp_window((900, 700), LAPTOP) == (900, 700)
 
-
-# --- the window itself -----------------------------------------------------------
 
 def test_the_window_is_resizable_and_not_pinned_to_the_screen(ctx):
     assert ctx.resizable
@@ -142,8 +138,6 @@ def test_size_changed_notices_a_resize_the_context_was_not_told_about(ctx):
     assert not ctx.size_changed()
     assert ctx.window == (900, 650)
 
-
-# --- pixels per point ----------------------------------------------------------------
 
 def test_the_dummy_driver_has_one_pixel_per_point(ctx):
     assert ctx.native == 1
@@ -240,8 +234,6 @@ def test_the_font_and_the_floor_follow_the_density(retina):
     assert min_internal(retina.s) == (2 * MIN_WINDOW[0], 2 * MIN_WINDOW[1])
 
 
-# --- window points to internal pixels ----------------------------------------------
-
 def test_at_one_pixel_per_point_a_click_needs_no_translation(ctx):
     assert ctx.to_internal((37, 41)) == (37, 41)
 
@@ -272,8 +264,6 @@ def test_at_one_pixel_per_point_an_event_is_not_copied(ctx):
     event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": (60, 80), "button": 1})
     assert ctx.map_event(event) is event
 
-
-# --- the keys ---------------------------------------------------------------------
 
 def _key(key, mod=0):
     return pygame.event.Event(pygame.KEYDOWN, {"key": key, "mod": mod, "unicode": ""})
@@ -354,11 +344,11 @@ def test_a_density_toggle_keeps_the_same_stretch_of_sky(retina):
     state.on_resize(retina)                       # baseline, as App.__init__ does
     across = state.camera.width / state.camera.zoom
     centre = state.camera.screen_to_world(state.camera.width / 2, state.camera.height / 2)
-    handle_event(_key(pygame.K_g), state, retina)  # 2 -> 1
+    handle_event(_key(pygame.K_g), state, retina)
     assert retina.s == 1
     assert state.camera.width / state.camera.zoom == pytest.approx(across)
     assert state.camera.screen_to_world(state.camera.width / 2, state.camera.height / 2) == pytest.approx(centre)
-    handle_event(_key(pygame.K_g), state, retina)  # 1 -> 2
+    handle_event(_key(pygame.K_g), state, retina)
     assert retina.s == 2
     assert state.camera.width / state.camera.zoom == pytest.approx(across)
 

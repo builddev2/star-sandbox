@@ -139,6 +139,15 @@ A tool panel row is not free: `tests/test_layout.py` checks the Edit panel stops
 the transport bar at `config.min_internal(3)`, which leaves room for six rows and no more
 (which is why "Unlock all" shares the Collapse row).
 
+## Comments
+
+Comments are not enforceable, so a comment is never where a rule lives. Before a PR goes up, run `/no-comments`
+(`.claude/skills/no-comments/SKILL.md`; the `comment-sicko` agent is in `.claude/agents/`) on the diff. A comment that states a
+constraint ("never X", "must Y", "only Z writes this") or justifies a workaround is first encoded as a test, an assertion in
+`invariants.check_world`, a type or a lint, with a failure message that says what to do instead; only then is the comment deleted.
+Comments that stay: license headers, `#:` attribute docs that define a public contract, public API docstrings, rationale for a
+number or formula, and `# external: <dependency>: <why we cannot change it>` for pygame/SDL/numba quirks no test can pin.
+
 ## Docs
 
 `docs/ARCHITECTURE.md` holds the long form of every invariant and design decision above.

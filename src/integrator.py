@@ -56,11 +56,9 @@ class Integrator:
         #: reuse the r^2 matrix the force kernel already built instead of
         #: rebuilding it every substep.  Validated by value, never trusted.
         self._t2_cache = None
-        self.k = 3                      # current block level
+        self.k = 3
         #: Set by ``choose_k``; the step actually in use.
         self.dt = DT_BASE / 2 ** 3
-
-    # --- forces ----------------------------------------------------------------------
 
     def accelerations(self, pos, mass, n, out):
         """Fill ``out[:n]`` with the gravitational acceleration on each body."""
@@ -113,8 +111,6 @@ class Integrator:
         """Recompute the cached accelerations.  Call after any change to the world."""
         self.accelerations(world.pos, world.mass, world.n, world.acc)
 
-    # --- timestep selection ----------------------------------------------------------
-
     def dynamical_time(self, world):
         """Shortest two-body dynamical time in the system, in days.
 
@@ -136,7 +132,6 @@ class Integrator:
         r2 = np.einsum("ijk,ijk->ij", d, d)
         np.fill_diagonal(r2, np.inf)
         pair_mass = mass[:, None] + mass[None, :]
-        # t^2 = r^3 / (G * (m_i + m_j))
         t2 = np.sqrt(r2) ** 3 / (G * pair_mass)
         return float(np.sqrt(t2.min()))
 
@@ -158,8 +153,6 @@ class Integrator:
             self.k = max(wanted, self.k - allow_jump)
         self.dt = DT_BASE / 2 ** self.k
         return self.k
-
-    # --- stepping --------------------------------------------------------------------
 
     def step(self, world, dt):
         """One velocity Verlet step (kick-drift-kick)."""

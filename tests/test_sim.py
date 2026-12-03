@@ -140,8 +140,6 @@ def test_energy_is_stable_with_moons_present():
     assert drift < 1e-5, "energy drift %.3g" % drift
 
 
-# --- impact events -------------------------------------------------------------------
-
 def _colliding_world():
     from src import materials
     from src.world import World
@@ -186,8 +184,6 @@ def test_impact_events_hold_only_plain_data():
         assert isinstance(event.tones, tuple)
         assert isinstance(event.on_star, bool)
 
-
-# --- temperature ------------------------------------------------------------------
 
 def test_a_new_simulation_opens_in_thermal_balance():
     """Not at absolute zero.  A scenario that had to warm up over its first
@@ -242,9 +238,6 @@ def test_reset_settles_the_new_world():
         expected = pinned if pinned is not None else float(target[i])
         assert float(world.temperature[i]) == pytest.approx(expected, rel=1e-6), \
             world.bodies[i].name
-
-
-# --- maneuver nodes -----------------------------------------------------------------
 
 
 def _craft_in_orbit(sim, radius=1.0, fuel_ms=9300.0):
@@ -366,4 +359,4 @@ def test_removing_a_craft_leaves_the_cached_burn_time_consistent():
     sim.world.remove(sim.world.index_of(body.id))
     sim.refresh()
     assert sim._next_burn_time == float("inf")
-    sim.advance(20.0, budget_s=1.0)          # must not raise
+    sim.advance(20.0, budget_s=1.0)

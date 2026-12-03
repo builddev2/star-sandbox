@@ -34,8 +34,6 @@ def hole_world():
     return w
 
 
-# --- visual radii ---------------------------------------------------------------
-
 def test_visual_radii_replaces_only_the_black_hole(hole_world):
     from src import units
     from src.render import scale
@@ -85,14 +83,12 @@ def test_the_floor_argument_leaves_ordinary_bodies_alone(hole_world):
     assert fixed[1] == pytest.approx(plain[1])
 
 
-# --- aiming ---------------------------------------------------------------------
-
 def test_without_the_aim_fix_a_black_hole_is_impossible_to_hit(hole_world):
     """8x the true horizon is 1.6e-6 AU: about 0.0001 pixels at system zoom."""
     from src.render import scale
     naive = scale.contact_radii_au(hole_world.radii, zoom=64.0,
                                    internal_height=360.0)
-    assert naive[0] * 64.0 < 0.001          # sub-thousandth of a pixel
+    assert naive[0] * 64.0 < 0.001
 
 
 def test_with_the_aim_fix_a_black_hole_is_hittable(hole_world):
@@ -119,8 +115,6 @@ def test_the_aim_argument_leaves_ordinary_bodies_alone(hole_world):
     assert fixed[1] == pytest.approx(plain[1])
 
 
-# --- the sprite -----------------------------------------------------------------
-
 @pytest.fixture
 def cache():
     from src.render.sprites import SpriteCache
@@ -144,7 +138,6 @@ def test_a_bright_photon_ring_sits_at_the_shadow_edge(cache):
     px = 12
     surf = cache.get_black_hole(seed=1, px=px, spin=0.0, disk=0.0)
     cx, cy = _centre(surf)
-    # Straight up from the centre: dark inside, bright at px.
     inside = surf.get_at((cx, cy - px + 3))
     rim = max(sum(surf.get_at((cx, cy - px + d))[:3]) for d in (-1, 0, 1))
     assert sum(inside[:3]) < 30
@@ -156,7 +149,6 @@ def test_a_starved_hole_draws_no_disk(cache):
     px = 12
     surf = cache.get_black_hole(seed=1, px=px, spin=0.9, disk=0.0)
     cx, cy = _centre(surf)
-    # Well outside the photon ring, along the disk plane.
     far = surf.get_at((cx + int(px * 2.2), cy))
     assert far[3] == 0
 
@@ -245,8 +237,6 @@ def test_the_cache_distinguishes_spin_and_disk(cache):
     assert cache.get_black_hole(seed=1, px=10, spin=0.0, disk=1.0) is a
 
 
-# --- wiring ---------------------------------------------------------------------
-
 def _draw(world, zoom=64.0, size=(320, 200)):
     from src.render.camera import Camera
     from src.render.draw import ViewSettings, WorldRenderer
@@ -279,7 +269,6 @@ def test_a_black_hole_is_drawn_large_enough_to_see(hole_world):
     hole_world.pos[0] = (0.0, 0.0)
     surface, camera = _draw(hole_world)
     x, y = camera.world_to_screen(hole_world.pos[0])
-    # Count the run of opaque black pixels (0,0,0) through the centre.
     # Without the fix the hole draws at px<2.0 as a single body.material.tones[2]
     # pixel (hot white for the singularity material), not black.
     # The disk halo is a separate effect; measure only the shadow.
@@ -317,16 +306,12 @@ def test_the_contact_refresh_makes_a_black_hole_hittable():
     app = App(fullscreen=False)
     try:
         world = app.state.sim.world
-        # Collapse the first body (Earth in the default scenario).
         from src import edits
         edits.collapse(world, 0)
         initial_contact = float(world.contact_radius[0])
 
-        # One frame of the app.
         app.step_once()
 
-        # The contact refresh in step_once should have inflated contact_radius
-        # to match the visual radius so a projectile can hit it.
         new_contact = float(world.contact_radius[0])
         true_radius = float(world.radius[0])
         assert new_contact > initial_contact, \
@@ -336,8 +321,6 @@ def test_the_contact_refresh_makes_a_black_hole_hittable():
     finally:
         pygame.quit()
 
-
-# --- the swallow effect ---------------------------------------------------------
 
 def _swallow_event(energy=1e-6):
     from src.collisions import SWALLOW, ImpactEvent
@@ -384,7 +367,6 @@ def test_swallow_sparks_travel_inward():
     sparks = [p for p in field.particles if p.kind == "spark"]
     assert sparks
     for p in sparks:
-        # Position is offset from the centre; velocity points back at it.
         assert float(np.dot(p.pos, p.vel)) < 0.0
 
 
@@ -399,8 +381,6 @@ def test_an_ordinary_impact_still_explodes_outward():
     assert rings
     assert all(p.r1 > p.r0 for p in rings)
 
-
-# --- throwing -------------------------------------------------------------------
 
 def test_there_is_a_black_hole_preset_on_key_six():
     from src.app.tools import PRESETS
@@ -455,8 +435,6 @@ def test_launching_the_preset_creates_a_feeding_black_hole():
         __import__("src.units", fromlist=["x"]).schwarzschild_radius(
             float(sim.world.mass[-1])))
 
-
-# --- editing --------------------------------------------------------------------
 
 def _edit_state(world, select=0):
     from src.render.camera import Camera
@@ -579,8 +557,6 @@ def test_the_c_key_is_documented():
     assert any(keys == "C" for keys, _ in KEY_HELP)
 
 
-# --- the inspector ---------------------------------------------------------------
-
 def _inspector_text(world, index):
     from src.render.hud import Hud
     from src.render.pixelfont import PixelFont
@@ -629,8 +605,6 @@ def test_the_inspector_still_describes_an_ordinary_planet(hole_world):
     assert "Density" in text
     assert "Gravity" in text
 
-
-# --- the scenario ----------------------------------------------------------------
 
 def test_the_black_hole_scenario_is_registered():
     from src import scenarios

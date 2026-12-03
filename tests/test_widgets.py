@@ -33,8 +33,6 @@ def _ink(surface, palette_space=None):
                if surface.get_at((x, y))[:3] != background)
 
 
-# --- palette tiers ------------------------------------------------------------------
-
 def test_the_elevation_ladder_only_ever_gets_lighter():
     from src.render import palette
     ladder = [palette.SPACE, palette.PANEL, palette.PANEL_ROW, palette.BUTTON]
@@ -107,8 +105,6 @@ def test_a_pressed_icon_button_nudges_its_icon_down_and_right(font):
     assert (down_x, down_y) == (rest_x + 1, rest_y + 1)
 
 
-# --- metrics ----------------------------------------------------------------------
-
 def test_every_size_grows_with_the_font(font):
     from src.render.pixelfont import PixelFont
     from src.render.widgets import Metrics
@@ -138,8 +134,6 @@ def test_button_width_pays_for_what_it_carries(font):
     assert m.button_width(Control("x", label="Follow", compact=True)) == m.icon_btn_w
 
 
-# --- control state ----------------------------------------------------------------
-
 def test_disabled_beats_every_other_state():
     from src.render.widgets import Control, STATE_DISABLED
     control = Control("x", enabled=False, active=True)
@@ -159,7 +153,6 @@ def test_the_tooltip_teaches_the_hotkey():
     from src.render.widgets import Control
     assert Control("x", tooltip="Freeze it", hotkey="Space").hint() == \
         "Freeze it   [Space]"
-    # With nothing else to say, the label is the tooltip.
     assert Control("x", label="Follow").hint() == "Follow"
 
 
@@ -169,8 +162,6 @@ def test_a_readout_is_not_clickable():
     assert Control("x", label="Follow").clickable
     assert not Control("x", label="Follow", enabled=False).clickable
 
-
-# --- drawing ----------------------------------------------------------------------
 
 ICON_NAMES = ("look", "throw", "edit", "play", "pause", "slower", "faster", "reset",
               "trails", "sizes", "labels", "grid", "fullscreen", "follow", "flyto",
@@ -236,9 +227,9 @@ def test_a_hotkey_cap_is_dropped_rather_than_overflowing(font):
 
 
 @pytest.mark.parametrize("anchor", [
-    pygame.Rect(0, 0, 20, 20),                  # top-left corner
-    pygame.Rect(180, 180, 20, 20),              # bottom-right corner
-    pygame.Rect(90, 90, 20, 20),                # middle
+    pygame.Rect(0, 0, 20, 20),
+    pygame.Rect(180, 180, 20, 20),
+    pygame.Rect(90, 90, 20, 20),
 ])
 def test_a_tooltip_is_always_fully_on_screen(anchor, font):
     from src.render.widgets import draw_tooltip

@@ -59,8 +59,6 @@ KEY_HELP = (
 )
 
 
-# --- formatting -------------------------------------------------------------------
-
 def format_mass(mass):
     """Mass in whichever familiar unit keeps the number readable."""
     if mass >= 0.02:
@@ -213,8 +211,6 @@ def orbit_facts(world, index):
         "speed": float(np.hypot(rel_vel[0], rel_vel[1])),
     }
 
-
-# --- drawing ----------------------------------------------------------------------
 
 class Hud:
     #: Follow/Fly-to/Stop/Delete now sit above the stats, always as a fixed

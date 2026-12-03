@@ -164,7 +164,6 @@ def test_rings_come_in_two_halves_that_bracket_the_planet():
     assert back.get_size() == front.get_size() == (ring_size(px), ring_size(px))
     assert back.get_width() > 2 * px + 1
     c = back.get_width() // 2
-    # The back half is above the centre line and the front half below it.
     assert any(back.get_at((x, c - 4))[3] > 0 for x in range(back.get_width()))
     assert all(back.get_at((x, c + 4))[3] == 0 for x in range(back.get_width()))
     assert any(front.get_at((x, c + 4))[3] > 0 for x in range(front.get_width()))
@@ -222,14 +221,12 @@ def test_scaled_rings_are_the_size_asked_for(cache):
     assert back.get_size() == front.get_size() == (ring_size(300), ring_size(300))
 
 
-# --- thermal glow -------------------------------------------------------------
-
 def test_blackbody_colour_runs_red_through_white_up_the_planck_locus():
     from src.render import palette
     ember = palette.blackbody_rgb(1000.0)
     sunlike = palette.blackbody_rgb(5772.0)
-    assert ember[0] > ember[1] > ember[2]          # red, almost no blue
-    assert min(sunlike) > 200                       # warm white
+    assert ember[0] > ember[1] > ember[2]
+    assert min(sunlike) > 200
     assert palette.blackbody_rgb(1500.0)[2] < palette.blackbody_rgb(3500.0)[2]
 
 
@@ -296,9 +293,9 @@ def test_craft_sprites_are_cached_within_a_heading_bucket():
     from src.render.sprites import SpriteCache
     cache = SpriteCache()
     first = cache.get_craft(14, 0.0)
-    again = cache.get_craft(14, 0.001)      # same bucket
+    again = cache.get_craft(14, 0.001)
     assert again is first
-    turned = cache.get_craft(14, math.pi)   # opposite bucket
+    turned = cache.get_craft(14, math.pi)
     assert turned is not first
 
 
@@ -347,12 +344,9 @@ def test_the_heading_bucket_is_rounded_not_truncated():
     from src.render.sprites import SpriteCache, LIT_BUCKETS
     cache = SpriteCache()
     step = 2.0 * math.pi / LIT_BUCKETS
-    # Just under half a step rounds back to bucket 0; just over rounds to 1.
     assert cache.get_craft(14, step * 0.49) is cache.get_craft(14, 0.0)
     assert cache.get_craft(14, step * 0.51) is not cache.get_craft(14, 0.0)
 
-
-# --- looks -----------------------------------------------------------------------
 
 def test_a_look_changes_the_picture_and_the_cache_key(cache):
     from src import materials
@@ -394,8 +388,6 @@ def test_earth_is_blue(cache):
     assert blues > 60, "most of a shaded Earth should be ocean"
 
 
-# --- the ladder ------------------------------------------------------------------
-
 def test_a_big_sprite_is_the_size_it_was_asked_for(cache):
     from src import materials
     surf = cache.get(materials.get("gas"), seed=1, px=500, lit_angle=0.0, is_star=False)
@@ -420,8 +412,6 @@ def test_a_small_sprite_never_enters_the_ladder_table(cache):
     cache.get(materials.get("rock"), seed=1, px=12, lit_angle=0.0, is_star=False)
     assert len(cache._bases) == 0
 
-
-# --- supersampling ----------------------------------------------------------------
 
 def test_the_black_hole_is_supersampled_and_lands_at_its_own_size(cache):
     from src.render import sprites

@@ -45,8 +45,6 @@ def _keyup(key):
     return pygame.event.Event(pygame.KEYUP, key=key, mod=0)
 
 
-# --- the conic maths --------------------------------------------------------------
-
 def test_circular_orbit_traces_a_circle():
     from src import orbits, units
     mu = units.G
@@ -93,7 +91,6 @@ def test_the_predicted_path_matches_where_the_body_actually_goes():
         integrator.choose_k(world)
         integrator.step(world, integrator.dt)
         rel = world.pos[1] - world.pos[0]
-        # Every actual position must lie on the predicted curve.
         gap = np.min(np.hypot(predicted[:, 0] - rel[0], predicted[:, 1] - rel[1]))
         assert gap < 0.02, "drifted %.4f AU off the predicted orbit" % gap
 
@@ -116,8 +113,6 @@ def test_conic_of_a_body_at_rest_does_not_crash():
                                         np.zeros(2), samples=32)
     assert np.isfinite(points).all()
 
-
-# --- the tool ---------------------------------------------------------------------
 
 def test_presets_cover_the_promised_range():
     from src.app.tools import PRESETS
@@ -294,7 +289,6 @@ def test_the_circular_button_latches_what_holding_shift_does(state):
     assert state.tool.circular
     assert state.tool.lock_circular
 
-    # Releasing a Shift that was never held must not cancel the latch.
     state.tool.on_event(_keyup(pygame.K_LSHIFT), state)
     assert state.tool.circular
 
@@ -381,8 +375,6 @@ def test_dragging_far_enough_actually_escapes(state):
     assert el["bound"] is False, "e=%.3f -- cannot throw anything free" % el["e"]
 
 
-# --- target lock --------------------------------------------------------------
-
 def _find(world, name):
     return next(b for b in world.bodies if b.name == name)
 
@@ -447,7 +439,7 @@ def test_a_locked_target_produces_a_launch_velocity_that_actually_intercepts_it(
     state.tool._launch(state)
 
     index = world.n - 1
-    assert world.bodies[index].name != "Mars"        # a new body was added
+    assert world.bodies[index].name != "Mars"
 
     target_index = world.index_of(mars.id)
     target_rel = world.pos[target_index] - world.pos[0]
@@ -501,6 +493,4 @@ def test_an_unreachable_target_falls_back_to_the_plain_drag(state):
     state.tool.on_event(_up(600, 300), state)
 
     index = world.n - 1
-    # Same behaviour as the plain (untargeted) drag test: rightward drag,
-    # rightward launch velocity.
     assert world.vel[index][0] > 0

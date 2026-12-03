@@ -270,7 +270,7 @@ def test_escape_velocity_uses_grouped_digits_for_the_speed_of_light():
     """
     from src import units
     from src.render.hud import format_speed
-    c_au_day = units.C  # speed of light in AU/day
+    c_au_day = units.C
     text = format_speed(c_au_day)
     assert "299,792" in text or "299793" in text, \
         f"Speed of light should be grouped: {text}"
@@ -290,12 +290,9 @@ def test_hawking_temperature_of_a_ten_solar_mass_hole_is_unchanged():
     assert "billionths" in text, f"Should show billionths for 6.169e-9 K: {text}"
     assert "e+" not in text and "e-" not in text, \
         f"No exponent notation allowed: {text}"
-    # The number should be around 6.17 billionths
     assert "6.17" in text or "6.2" in text, \
         f"Should show approximately 6.17 billionths: {text}"
 
-
-# --- body temperature ---------------------------------------------------------
 
 def test_temperature_is_shown_in_kelvin_with_celsius_alongside():
     """Kelvin because that is the unit the physics is in; Celsius because that

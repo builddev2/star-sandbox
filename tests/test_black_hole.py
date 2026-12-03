@@ -85,8 +85,6 @@ def test_apparent_radius_is_big_enough_to_draw():
     assert units.apparent_radius(3.0) > units.SUN_RADIUS
 
 
-# --- the kind and the material -------------------------------------------------
-
 def test_black_hole_kind_exists_and_bodies_report_it():
     from src.body import KIND_BLACK_HOLE, Body
     from src import materials
@@ -123,8 +121,6 @@ def test_singularity_never_boils_and_never_shatters():
     assert materials.SINGULARITY.vapour_temperature_k == math.inf
     assert materials.SINGULARITY.toughness > 1e6
 
-
-# --- collapse and editing ------------------------------------------------------
 
 @pytest.fixture
 def world_with_sun():
@@ -180,7 +176,7 @@ def test_collapse_is_idempotent(world_with_sun):
     edits.collapse(world_with_sun, 0)
     world_with_sun.bodies[0].spin = 0.1
     edits.collapse(world_with_sun, 0)
-    assert world_with_sun.bodies[0].spin == 0.1     # not reset a second time
+    assert world_with_sun.bodies[0].spin == 0.1
 
 
 def test_a_star_scrubbed_past_the_threshold_collapses(world_with_sun):
@@ -248,8 +244,6 @@ def test_cycle_material_refuses_to_touch_a_black_hole(world_with_sun):
     edits.cycle_material(world_with_sun, 0, 1)
     assert world_with_sun.bodies[0].material.key == "singularity"
 
-
-# --- collisions ----------------------------------------------------------------
 
 def _pair(hole_mass, other_mass, other_radius, separation, speed):
     """A black hole and one other body, closing head-on."""
@@ -339,7 +333,7 @@ def test_swallowing_grows_the_horizon(world_with_sun):
     resolver = collisions.CollisionResolver(seed=1)
     count, event = resolver.resolve(w, Integrator(w.capacity), w.pos.copy())
     assert count == 1
-    assert w.n == 1                                   # nothing came back out
+    assert w.n == 1
     assert float(w.radius[0]) == pytest.approx(units.schwarzschild_radius(2.0))
     assert float(w.contact_radius[0]) == pytest.approx(float(w.radius[0]))
     assert event.outcome == collisions.SWALLOW
@@ -358,8 +352,6 @@ def test_a_black_hole_stays_a_black_hole_after_eating(world_with_sun):
     collisions.CollisionResolver(1).resolve(w, Integrator(w.capacity), w.pos.copy())
     assert w.bodies[0].kind == KIND_BLACK_HOLE
 
-
-# --- tides ---------------------------------------------------------------------
 
 def _hole_and_victim(hole_mass, distance, victim_kind=None):
     import numpy as np
@@ -385,7 +377,7 @@ def test_a_black_hole_shreds_a_planet_that_comes_close():
     count, event = destruction.apply(w, collisions.CollisionResolver(1), 0.01)
     assert count == 1
     assert event.outcome == "tidal"
-    assert w.n > 2                          # replaced by a spray of debris
+    assert w.n > 2
 
 
 def test_a_planet_safely_outside_the_tidal_radius_survives():
@@ -475,8 +467,6 @@ def test_a_black_hole_is_never_a_victim():
     assert count == 0
     assert w.n == 2
 
-
-# --- merge past the collapse threshold ------------------------------------------
 
 def _star_pair(m1, m2):
     """Two ordinary stars, dense enough to merge without triggering a graze
