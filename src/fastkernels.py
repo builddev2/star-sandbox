@@ -125,8 +125,6 @@ def _precompile():
 
 
 def _background():
-    # Whatever happens, ``_done`` ends up set (``_load`` and ``fail`` both
-    # set it), so ``warm_up`` never waits on a thread that died.
     try:
         if not _cache_is_warm():
             _precompile()
@@ -152,9 +150,9 @@ def _load():
     try:
         from . import _jitkernels as jk
         if not jk.warm(should_stop=_stop.is_set):
-            return                          # exiting: install nothing
+            return
         kernels = {name: getattr(jk, name) for name in jk.KERNELS}
-    except BaseException as exc:            # ImportError, numba errors, anything
+    except BaseException as exc:
         fail(exc)
         return
     _kernels.update(kernels)

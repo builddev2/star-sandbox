@@ -112,11 +112,6 @@ def to_data(world, session, name, scenario_label, now=None):
     }
 
 
-# Every value is checked for type and range, not merely converted: ``float("nan")``
-# and ``bool("false")`` both succeed, and a single NaN mass turns every position in
-# the world into NaN within a day.  A bool is not accepted as a number (JSON has
-# real booleans), and a number is not accepted as a bool.
-
 #: Every name a lock may carry: the union of what ``edits.edit_fields`` offers.
 LOCKABLE = frozenset(edits.PLANET_EDIT_FIELDS + edits.STAR_EDIT_FIELDS
                      + edits.BLACK_HOLE_EDIT_FIELDS)
@@ -204,15 +199,11 @@ def _parse_body(rec):
             raise SaveFormatError("%s: unknown material %r" % (what, rec["material"]))
         mass = _positive(rec["mass"], what + " mass")
         radius = _positive(rec["radius"], what + " radius")
-        # Kind follows mass; only a hole and a craft may sit outside the band.
         if kinds.kind_for_mass(mass, kind) != kind:
             raise SaveFormatError("%s: a %s cannot weigh %r solar masses"
                                   % (what, kind, mass))
         temperature = _real(rec["temperature"], what + " temperature")
         if thermal.pinned_temperature_of(kind, mass) is None:
-            # A free body's temperature is state and loads as saved, inside
-            # the range every writer clamps it to.  A pinned one is checked
-            # only for being a number: it is re-derived from mass below.
             temperature = _in_range(temperature, units.MIN_TEMPERATURE_K,
                                     units.MAX_TEMPERATURE_K, what + " temperature")
         locks = rec["locked_fields"]
@@ -307,8 +298,6 @@ def from_data(data, world):
     world.clear()
     world.time = time
     for p in parsed:
-        # World.add's kinds.assign keeps the validated kind and re-derives a
-        # star's or hole's temperature (and a hole's horizon) from its mass.
         body = world.add(p["name"], p["material"], p["mass"], p["radius"],
                          p["pos"], p["vel"], kind=p["kind"], seed=p["seed"],
                          temperature=p["temperature"])

@@ -101,27 +101,15 @@ class WorldRenderer:
             is_hole = body.kind == KIND_BLACK_HOLE
             is_craft = body.kind == KIND_CRAFT
             if is_craft and not view.real_size:
-                # A render-only floor, so the silhouette stays readable at any
-                # zoom.  Deliberately not routed through scale.visual_radii:
-                # that array also sets the contact radius, and making the
-                # picture bigger must not make the target bigger.  Gated on
-                # real_size, or the shuttle is the one object on screen that
-                # refuses to collapse to a dot -- real-size mode exists
-                # precisely so everything does that at once.
                 px = max(px, scale.craft_floor_px(height))
 
             if px > MAX_SPRITE_HEIGHTS * height:
-                # Bigger than the screen: no sprite could add detail, and
-                # allocating one this large would fail outright.  A hole this
-                # close fills the view with its own shadow, which is correct.
                 pygame.draw.circle(surface,
                                    (0, 0, 0) if is_hole
                                    else body.material.tones[1],
                                    (int(x), int(y)),
                                    int(min(px, MAX_DRAW_PX)))
             elif is_hole:
-                # Never BLEND_ADD: additive blending cannot draw black, and
-                # the shadow is the whole point.
                 sprite = self.cache.get_black_hole(body.seed, int(px),
                                                    body.spin, body.disk)
                 surface.blit(sprite, sprite.get_rect(center=(int(x), int(y))))

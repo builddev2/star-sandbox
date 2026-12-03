@@ -84,8 +84,6 @@ def elements_from_state(mu, rel_pos, rel_vel):
     else:
         a = -mu / (2.0 * energy)
 
-    # bool(), not the bare comparison: mu is often a numpy scalar, and a
-    # leaking np.bool_ breaks every `is True` check downstream.
     bound = bool(energy < 0.0)
     period = 2.0 * math.pi * math.sqrt(a ** 3 / mu) if bound and a > 0 else None
 
@@ -400,9 +398,6 @@ def dominant_attractor(world, index):
     d = pos - pos[index]
     r = np.sqrt(np.einsum("ij,ij->i", d, d))
     r[index] = np.inf
-    # A body sitting exactly on another divides by zero below.  Infinity is
-    # the honest answer -- a separation of nothing is not a sphere of
-    # influence anyone is inside -- and it keeps the warning out of the log.
     r[r <= 0.0] = np.inf
 
     dv = vel - vel[index]
@@ -449,7 +444,6 @@ def dominant_attractors(world):
         if idx is not None:
             return [None if k < 0 else k for k in idx.tolist()]
 
-    # [i, j]: candidate j seen from body i, exactly as dominant_attractor(i).
     dx = pos[None, :, 0] - pos[:, None, 0]
     dy = pos[None, :, 1] - pos[:, None, 1]
     r = np.sqrt(dx * dx + dy * dy)

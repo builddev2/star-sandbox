@@ -360,9 +360,6 @@ class Hud:
                 ("Distance   %s" % facts["distance_label"], palette.TEXT),
                 ("Stretch    %.3f" % facts["e"], palette.TEXT),
                 ("One lap    %s" % facts["period_label"], palette.TEXT),
-                # Closest and farthest are a pair: whatever the body is doing,
-                # both rows are always there, so neither reads as a number the
-                # readout failed to work out.
                 ("Closest    %s" % facts["closest_label"], palette.TEXT),
                 ("Farthest   %s" % facts["farthest_label"], palette.TEXT),
                 ("Speed      %s" % format_speed(facts["speed"]), palette.TEXT),

@@ -288,10 +288,6 @@ class DisplayContext:
             self._adopt()
             return
         current = tuple(int(v) for v in self._window.size)
-        # Floored, but deliberately not capped at ``self.desktop``: that is the
-        # *primary* display, and a window dragged onto a bigger external monitor
-        # is entitled to be bigger than the laptop screen.  Only the presets,
-        # which are computed as fractions of a screen, are capped to one.
         wanted = clamp_window(size if size is not None else current)
         self.window_size = wanted
         if wanted != current:

@@ -289,7 +289,6 @@ class LaunchTool(TargetLock, Tool):
 
     def on_event(self, event, state):
         if event.type == pygame.KEYDOWN:
-            # K_1 is left alone so that pressing 1 returns to the Look tool.
             if pygame.K_2 <= event.key <= pygame.K_6:
                 self.preset_index = event.key - pygame.K_1
                 return True
@@ -475,8 +474,6 @@ class LaunchTool(TargetLock, Tool):
                 mu, pos - world.pos[index], vel - world.vel[index], samples=160)
             if len(points) >= 2:
                 projected = camera.world_to_screen_array(points + world.pos[index])
-                # Clamp before casting: a near-parabolic arc can reach 1e12 px,
-                # which overflows the C int pygame.draw.lines wants.
                 np.clip(projected, -32000, 32000, out=projected)
                 colour = palette.AIM_GOOD if bound else palette.AIM_ESCAPE
                 pygame.draw.aalines(surface, colour, bool(bound),
@@ -532,9 +529,6 @@ class EditTool(Tool):
         index = state.selected_index
         if index is None:
             return 1
-        # max(1, ...): a craft's fields tuple is empty (edits.edit_fields), and
-        # the Up/Down modulo below divides by this -- an empty selection must
-        # not mean a crash.
         return max(1, len(self._fields(state.sim.world, index)))
 
     def _pick_row(self, state, field):
@@ -607,9 +601,6 @@ class EditTool(Tool):
             # Material is a list of substances, not a quantity, so it gets
             # arrows rather than a minus and a plus, and it does not repeat.
             icons = ("left", "right") if field == "material" else ("minus", "plus")
-            # Greying the steppers out is the *second* line of defence -- the
-            # first is the guard in edits.py, which is what stops the drag and
-            # the arrow keys, neither of which comes through a button.
             locked = edits.is_locked(body, field)
             rows.append([
                 Control("edit.step", icon=icons[0], payload=(field, -step),
@@ -630,9 +621,6 @@ class EditTool(Tool):
                         tooltip="%s %s -- K locks or frees the row that is picked"
                                 % ("Unlock" if locked else "Lock", field)),
             ])
-        # Unlock-all shares the Collapse row rather than taking one of its own:
-        # at the interface floor a seventh row reaches past the transport bar.
-        # A black hole has no Collapse to share with, so it gets the row.
         unlock_all = Control(
             "edit.unlock_all", label="Unlock all", icon="unlock", hotkey="U",
             enabled=bool(body.locked_fields),
@@ -685,8 +673,6 @@ class EditTool(Tool):
         state.explain.note(world, world.bodies[index].id, "collapse",
                            pygame.time.get_ticks())
         edits.collapse(world, index)
-        # Before sim.refresh() reaches for anything else, and certainly
-        # before this frame's own sim.advance() -- see ExplainRecorder.record.
         state.explain.record(world)
         state.sim.refresh()
         return True
@@ -783,8 +769,6 @@ class EditTool(Tool):
         field = fields[min(self.field_index, len(fields) - 1)]
         body = world.bodies[index]
 
-        # Before the write, so the baseline is the state he started from.  The
-        # recorder coalesces the whole held-stepper burst into one report.
         state.explain.note(world, body.id, field, pygame.time.get_ticks())
 
         if field == "mass":
@@ -806,11 +790,6 @@ class EditTool(Tool):
         else:
             edits.cycle_material(world, index, 1 if notches > 0 else -1)
 
-        # After the write and before anything else touches the world: see
-        # ExplainRecorder.record.  sim.refresh() only rebuilds cached
-        # accelerations and does not advance world.time, but this frame's own
-        # sim.advance() -- moments away in App.step_once -- would otherwise
-        # relax a temperature edit before the recorder ever saw it.
         state.explain.record(world)
         state.sim.refresh()
 
@@ -946,9 +925,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         if body is None:
             return None
         body.fuel_dv = units.from_ms(units.DEFAULT_FUEL_MS)
-        # Recorded here rather than left for _craft to notice: launching is
-        # what makes this the craft being flown, and the player may click
-        # away to another body before _craft is ever asked.
         self.craft_id = body.id
         state.select(body.id)
         state.sim.refresh()
@@ -1019,8 +995,6 @@ class FlyTool(TargetLock, DragPan, Tool):
 
         return [
             [Control("fly.launch",
-                     # A greyed-out button with no reason on it is a dead end:
-                     # it names what is missing instead.
                      label=("Launch craft" if state.selected_index is not None
                             else "Pick a body first"),
                      icon="fly",
@@ -1052,10 +1026,6 @@ class FlyTool(TargetLock, DragPan, Tool):
                      enabled=has_craft and node is not None,
                      tooltip="Throw the plan away")],
             [Control("fly.direct",
-                     # Disabled text follows fly.hohmann's own wording: a
-                     # greyed-out button that explains nothing is a dead end
-                     # (tests/test_tools_fly.py::
-                     # test_every_disabled_fly_button_says_what_is_missing).
                      label=("Aim straight at it" if has_craft and target is not None
                             else "Launch, then lock a target" if not has_craft
                             else "Lock a target first"),
@@ -1163,10 +1133,6 @@ class FlyTool(TargetLock, DragPan, Tool):
             math.atan2(float(rel_pos[1]), float(rel_pos[0])),
             math.atan2(float(target_rel[1]), float(target_rel[0])))
         if solved is None:
-            # A degenerate orbit -- a craft sitting on its attractor's centre.
-            # There is no transfer to describe, so leave the caller to do
-            # nothing rather than write burns derived from a division that
-            # did not happen.
             return None
 
         return {
@@ -1322,9 +1288,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         craft = self._craft(state)
         if craft is None:
             return None
-        # Clears a stale lock as a side effect, so a target deleted since the
-        # last call invalidates the cache instead of the key looking
-        # unchanged and handing back a result for a body no longer there.
         self._target_index(state.sim.world)
         return (craft.id, self.target_id)
 
@@ -1375,7 +1338,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         transfer_dv = abs(solved["depart_dv"]) + abs(solved["arrive_dv"])
         sideways = float(np.hypot(rel_vel[0], rel_vel[1]))
 
-        # The same two burns _plan_transfer would write, flown in memory only.
         wait = maneuver.refine_window(mu, rel_pos, rel_vel,
                                       target_rel, target_vel,
                                       solved["wait_days"], solved["transfer_days"])
@@ -1540,9 +1502,6 @@ class FlyTool(TargetLock, DragPan, Tool):
             colour = palette.ACCENT if k == 0 else palette.AIM_GOOD
             self._stroke(surface, camera, points, origin, bound, colour)
 
-        # The intuitive shot, in a colour that reads as "wrong" against the
-        # transfer's ACCENT -- drawn from a throwaway plan so comparing the
-        # two costs nothing the craft is actually committed to.
         if self.compare_plans(state) is not None:
             direct_node = self._direct_node(state)
             if direct_node is not None:
@@ -1559,8 +1518,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         if len(points) < 2:
             return
         projected = camera.world_to_screen_array(points + origin)
-        # Clamp before casting: a near-parabolic arc can reach 1e12 px, which
-        # overflows the C int pygame.draw.lines wants.
         np.clip(projected, -32000, 32000, out=projected)
         pygame.draw.aalines(surface, colour, bool(bound),
                             projected.astype(int).tolist())
@@ -1613,8 +1570,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         """
         world = state.sim.world
         x = self.readout_x(state, widgets.Metrics(font, *surface.get_size()))
-        # Below the explain panel when one is up: both are overlays in the same
-        # corner, and an edit followed by a switch to Fly puts both on screen.
         panel = state.explain_rect
         y = 34 if panel is None else panel.bottom + widgets.Metrics(
             font, *surface.get_size()).gap
@@ -1697,10 +1652,6 @@ class FlyTool(TargetLock, DragPan, Tool):
         def miss_text(value):
             return "--" if value is None else hud.format_length(value)
 
-        # direct_dv is None whenever _direct_node refused to answer (an
-        # ill-conditioned near-radial state, most reachably) -- the same
-        # miss_text treatment direct_miss already gets, since
-        # hud.format_speed(None) reaches units.to_kms(None) and raises.
         def dv_text(value):
             return "--" if value is None else hud.format_speed(value)
 
@@ -1928,11 +1879,6 @@ class MeasureTool(TargetLock, DragPan, Tool):
             lines.append(("%d%% round" % int(timer.fraction_round * 100),
                           palette.TEXT_DIM))
         measured = timer.measured
-        # Before the first lap there is nothing frozen yet, so the only
-        # number to show is the live osculating prediction; once a lap has
-        # completed, Kepler's side of the comparison is the lap's own frozen
-        # mean-a value, not whatever the orbit happens to be doing right now
-        # (see src/measure.py).
         if timer.lap_kepler is not None:
             kepler = timer.lap_kepler
         else:
@@ -1964,13 +1910,10 @@ class MeasureTool(TargetLock, DragPan, Tool):
                                  max(3, m.btn_h // 4), 1)
         if here is not None and there is not None and here != there:
             ends = camera.world_to_screen_array(world.pos[[here, there]])
-            # Clamped before the cast, as FlyTool._stroke does: a zoomed-in
-            # view puts a far body at 1e12 px, past the C int pygame wants.
             np.clip(ends, -32000, 32000, out=ends)
             (ax, ay), (bx, by) = ends.astype(int).tolist()
             pygame.draw.aaline(surface, palette.SELECT, (ax, ay), (bx, by))
         x = widgets.overlay_x(m, state.show_body_list)
-        # Below the explain panel when one is up, as the Fly readout does.
         panel = state.explain_rect
         y = m.content_top if panel is None else panel.bottom + m.gap
         step = font.height + 2

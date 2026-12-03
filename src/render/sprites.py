@@ -233,8 +233,6 @@ def _make_black_hole(px, spin, disk, seed, ss=1):
     pygame.draw.circle(surface, _PHOTON_RING + (255,), centre, px,
                        ss if detailed else 0)
     if not detailed:
-        # Too small for a one-pixel outline to survive; draw the rim as a
-        # filled disc and punch the shadow back out of it.
         pygame.draw.circle(surface, _PHOTON_RING + (255,), centre, px + ss)
         pygame.draw.circle(surface, (0, 0, 0, 255), centre, px)
     return surface
@@ -272,12 +270,6 @@ def _make_craft(px, heading, ss=1):
     reasoning the black hole path follows, not the star's.
     """
     px = max(1, int(px))
-    # The surface only has to hold the un-rotated outline below --
-    # pygame.transform.rotate enlarges its own returned surface to fit
-    # whatever it is given, so nothing here needs to allow for rotation.
-    # The farthest vertex point() ever places (the aft wing corner, at
-    # along=-0.95, across=1.05) sits 1.42 body-lengths from centre; the
-    # margin below rounds that up and adds a pixel for int()'s truncation.
     margin = int(math.ceil(px * 1.45)) + 1
     size = margin * 2 + 1
     centre = margin
@@ -387,9 +379,6 @@ def _make_body(material, seed, px, lit_angle, is_star, glow_k=0.0, look=None):
         mid = _blend_toward(mid, target, weight)
         light = _blend_toward(light, target, weight)
     if is_star:
-        # A warm cast for the Sun's colour class only: the Planck colour of a
-        # 5800 K star is nearly white and reads grey against the sky, but a
-        # blue giant must stay blue, so the cast fades out by 7000 K.
         warmth = min(1.0, max(0.0, (STAR_WARM_UNTIL_K - glow_k) / STAR_WARM_FADE_K))
         warm = _blend_toward(light, STAR_WARM_TINT, STAR_WARM_WEIGHT * warmth)
         return shade.star(px, warm, seed)

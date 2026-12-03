@@ -28,10 +28,6 @@ STAR_GLOW = (255, 238, 190)
 AIM_GOOD = (124, 226, 160)
 AIM_ESCAPE = (236, 112, 112)
 
-# Every button is drawn from these fills plus a border, so a new control cannot
-# invent its own colour and drift away from the rest of the interface.  The
-# four fills are one per interaction state: resting, under the cursor, held
-# down, and switched on.
 BUTTON = (26, 33, 52)
 BUTTON_HOVER = (42, 54, 82)
 BUTTON_DOWN = (56, 72, 108)
