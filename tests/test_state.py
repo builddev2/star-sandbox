@@ -146,6 +146,26 @@ def test_follow_selected_sets_the_camera(state):
     assert state.camera.follow_id == mars.id
 
 
+def _press_f(state):
+    from src.app.input import handle_event
+    handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_f, mod=0), state, None)
+
+
+def test_f_toggles_follow_like_the_follow_button(state):
+    mars = next(b for b in state.sim.world.bodies if b.name == "Mars")
+    state.select(mars.id)
+    _press_f(state)
+    assert state.camera.follow_id == mars.id
+    _press_f(state)
+    assert state.camera.follow_id is None
+
+
+def test_f_with_nothing_selected_follows_nothing(state):
+    state.selected_id = None
+    _press_f(state)
+    assert state.camera.follow_id is None
+
+
 def test_delete_selected_removes_it_and_clears_selection(state):
     mars = next(b for b in state.sim.world.bodies if b.name == "Mars")
     before = state.sim.world.n

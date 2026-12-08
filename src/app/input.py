@@ -72,7 +72,7 @@ def handle_event(event, state, ctx, ui=None):
     elif key == pygame.K_TAB:
         state.cycle_selection(-1 if event.mod & pygame.KMOD_SHIFT else 1)
     elif key == pygame.K_f:
-        state.follow_selected()
+        state.toggle_follow()
     elif key == pygame.K_t:
         state.view.show_trails = not state.view.show_trails
     elif key == pygame.K_r:

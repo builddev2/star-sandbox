@@ -521,3 +521,68 @@ def test_pressing_an_edit_control_with_nothing_selected_is_harmless(state):
     state.selected_id = None
     for control in controls:
         assert state.tool.perform(control, state) is False
+
+
+def _handle(event, state):
+    from src.app.input import handle_event
+    handle_event(event, state, None)
+
+
+def _drag(state, dx):
+    _handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(2, 2), button=1), state)
+    _handle(pygame.event.Event(pygame.MOUSEMOTION, pos=(2 + dx, 2), rel=(dx, 0),
+                               buttons=(1, 0, 0)), state)
+    _handle(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(2 + dx, 2), button=1), state)
+
+
+@pytest.fixture
+def craft(state):
+    from src.app.tools import EditTool, FlyTool
+    state.set_tool(FlyTool)
+    craft = state.tool._launch(state)
+    state.select(craft.id)
+    state.set_tool(EditTool)
+    return craft
+
+
+@pytest.mark.parametrize("key", [pygame.K_LEFT, pygame.K_RIGHT, pygame.K_k],
+                         ids=["left", "right", "k"])
+def test_edit_keys_leave_a_craft_alone(state, craft, key):
+    mass = float(state.sim.world.mass[state.selected_index])
+    _handle(_key(key), state)
+    assert float(state.sim.world.mass[state.selected_index]) == mass
+    assert craft.locked_fields == frozenset()
+
+
+def test_dragging_leaves_a_craft_alone(state, craft):
+    mass = float(state.sim.world.mass[state.selected_index])
+    _drag(state, 120)
+    assert float(state.sim.world.mass[state.selected_index]) == mass
+    assert craft.locked_fields == frozenset()
+
+
+def test_edit_keys_and_drag_still_edit_a_planet_through_the_input_path(state):
+    from src import edits
+    index = state.selected_index
+    before = float(state.sim.world.mass[index])
+    _handle(_key(pygame.K_RIGHT), state)
+    assert float(state.sim.world.mass[index]) > before
+    raised = float(state.sim.world.mass[index])
+    _handle(_key(pygame.K_LEFT), state)
+    assert float(state.sim.world.mass[index]) < raised
+    lowered = float(state.sim.world.mass[index])
+    _drag(state, 120)
+    assert float(state.sim.world.mass[index]) > lowered
+    _handle(_key(pygame.K_k), state)
+    assert edits.is_locked(state.sim.world.bodies[index], "mass")
+
+
+def test_showing_a_craft_panel_does_not_move_the_picked_row_off_the_top(state, craft):
+    from src import edits
+    from src.render.pixelfont import PixelFont
+    from src.render.widgets import Metrics
+    state.tool.controls(state, Metrics(PixelFont(18), 1000, 700))
+    earth = next(b for b in state.sim.world.bodies if b.name == "Earth")
+    state.select(earth.id)
+    _handle(_key(pygame.K_k), state)
+    assert edits.is_locked(earth, "mass")

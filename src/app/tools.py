@@ -182,6 +182,8 @@ class SelectTool(DragPan, Tool):
 
 @dataclass(frozen=True)
 class LaunchPreset:
+    #: The number key that picks this preset in the Throw tool, or None when
+    #: that key belongs to something else globally (1 is Look).
     key: int
     label: str
     material_key: str
@@ -194,7 +196,7 @@ class LaunchPreset:
 
 
 PRESETS = (
-    LaunchPreset(1, "Asteroid", "rock", 50.0),
+    LaunchPreset(None, "Asteroid", "rock", 50.0),
     LaunchPreset(2, "Rocky planet", "rock", 6371.0),
     LaunchPreset(3, "Ice planet", "ice", 2500.0),
     LaunchPreset(4, "Gas giant", "gas", 69911.0),
@@ -202,6 +204,10 @@ PRESETS = (
     LaunchPreset(6, "Black hole", "singularity", 0.0, mass=10.0,
                  kind=KIND_BLACK_HOLE),
 )
+
+#: pygame key constant -> index into ``PRESETS``, for every preset with a key.
+PRESET_KEYS = {pygame.K_0 + preset.key: k
+               for k, preset in enumerate(PRESETS) if preset.key is not None}
 
 #: A drag this fraction of the window height throws at exactly the speed of a
 #: circular orbit at that point.  Escape is 1.41x that, so the whole interesting
@@ -263,7 +269,8 @@ class LaunchTool(TargetLock, Tool):
             else:
                 icon = "circle"
             rows.append([Control("throw.preset", label=preset.label, payload=k,
-                                 icon=icon, hotkey=str(preset.key),
+                                 icon=icon,
+                                 hotkey="" if preset.key is None else str(preset.key),
                                  tooltip="Throw %s" % preset.label.lower(),
                                  active=k == self.preset_index)])
         rows.append([Control("throw.circular", label="Circular orbit", icon="circle",
@@ -289,8 +296,8 @@ class LaunchTool(TargetLock, Tool):
 
     def on_event(self, event, state):
         if event.type == pygame.KEYDOWN:
-            if pygame.K_2 <= event.key <= pygame.K_6:
-                self.preset_index = event.key - pygame.K_1
+            if event.key in PRESET_KEYS:
+                self.preset_index = PRESET_KEYS[event.key]
                 return True
             if event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT):
                 self.shift = True
@@ -591,7 +598,7 @@ class EditTool(Tool):
         world = state.sim.world
         body = world.bodies[index]
         fields = self._fields(world, index)
-        self.field_index = min(self.field_index, len(fields) - 1)
+        self.field_index = max(0, min(self.field_index, len(fields) - 1))
         values = self.field_values(world, index)
         rows = []
         for k, field in enumerate(fields):
@@ -692,6 +699,8 @@ class EditTool(Tool):
         world = state.sim.world
         if field is None:
             fields = self._fields(world, index)
+            if not fields:
+                return False
             field = fields[min(self.field_index, len(fields) - 1)]
         elif not self._pick_row(state, field):
             return False
@@ -764,6 +773,8 @@ class EditTool(Tool):
             return
         world = state.sim.world
         fields = self._fields(world, index)
+        if not fields:
+            return
         field = fields[min(self.field_index, len(fields) - 1)]
         body = world.bodies[index]
 
