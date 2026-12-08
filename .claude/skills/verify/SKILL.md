@@ -12,6 +12,11 @@ VERIFY_PY=/path/to/venv/bin/python .claude/skills/verify/scripts/verify.sh --qui
 .claude/skills/verify/scripts/verify.sh --full          # + 120 s smokes, x11 smoke, pytest (~7 min)
 .claude/skills/verify/scripts/breakit.sh                # proves verify.sh catches 4 real breakages (~8 min)
 ```
+CI (`.github/workflows/ci.yml`), on every push to main and every pull request: `verify.sh --quick`
+(both kernel paths), evidence uploaded as the `verify-evidence` artifact (7 days), plus a
+`tests-no-numba` job running pytest with `STARSANDBOX_NO_NUMBA=1`. CI does not run `--full`,
+the xvfb smoke or `breakit.sh`.
+
 Exit 0 only if every row of the summary table is PASS. Read `<out>/summary.md` first; a FAIL
 row carries the failing lines of its log. Feature-by-feature detail: `features/README.md`.
 
@@ -33,7 +38,9 @@ row carries the failing lines of its log. Feature-by-feature detail: `features/R
   `deterministic=False` (smoke) keeps the real clock and budget.
 - Ready = `App(...)` returned (start dialog up, `app.state.dialog.kind == "start"`) and one
   `step_once()` ran. Teardown = `app.state.running = False; app.run()` (or two `app.quit`
-  clicks) -- `run()` steps once, closes the window, `pygame.quit()`, returns 0.
+  clicks) -- `run()` steps only while `running` is still True: once when the second quit press
+  was posted with frames=0, not at all after the setter or two default clicks; then it closes
+  the window, calls `pygame.quit()`, returns 0.
 
 ## Doctor
 
@@ -107,7 +114,7 @@ the machine runs other people's processes.
 | `verify.sh` | `verify.sh [--quick\|--full] [--numba\|--no-numba\|--both] [--out D] [--repo R] [--perf]` | the entry point above; env `SMOKE_SECONDS`, `STEP_TIMEOUT` (600) |
 | `breakit.sh` | `breakit.sh [--only a,b] [--out D]` | copies repo to OUT/<case>/tree, applies each mutation in its table, expects verify FAIL (clean copy: PASS); prints which checks caught it |
 | `doctor.py` | `doctor.py --repo R [--out F]` | preflight above |
-| `smoke.py` | `[STARSANDBOX_NO_NUMBA=1] smoke.py --repo R --out F --saves D [--driver dummy\|xvfb] [--seconds 20]` | real clock; every scenario x speeds 1 hr/s..10 yr/s, every tool hotkey, a throw per scenario; finite + `invariants.check_world`; quits via `pygame.QUIT` + `App.run()` |
+| `smoke.py` | `[STARSANDBOX_NO_NUMBA=1] smoke.py --repo R --out F --saves D [--driver dummy\|xvfb] [--seconds 20]` | real clock; every scenario x speeds 1 hr/s..10 yr/s, tool hotkeys 1-4 (not Measure), a throw per scenario; finite + `invariants.check_world`; quits via `pygame.QUIT` + `App.run()` |
 | `functional.py` | `[STARSANDBOX_NO_NUMBA=1] functional.py --repo R --out F --saves D` | 19 flows with in-script asserts (list in `features/README.md`) |
 | `golden.py` | `golden.py check F.json` / `golden.py write F.json` | discrete facts of functional.json vs `golden/functional.json` |
 | `events.py` | `[STARSANDBOX_NO_NUMBA=1] events.py --repo R --out F [--golden golden/events.json] [--write-golden F]` | black_hole 40 d, solar_system 365 d, two_body 3650 d, no UI |

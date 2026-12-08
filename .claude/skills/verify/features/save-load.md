@@ -10,9 +10,9 @@
 - Save: `AppState.save_slot` -> `save.to_data` (`src/save.py`): header (version, name,
   saved_at, summary), world (time, next_id, every body's fields incl. look, spin, rings, locks,
   plan, fuel, temperature), session (`save.Session`: scenario, time index, pause, view
-  toggles, selection, camera centre, follow, `au_across`). A full readable slot needs a
-  second press (armed) and keeps its name; an unreadable slot is saved over without arming
-  and gets the default name (`src/app/state.py`).
+  toggles, selection, camera centre, follow, `au_across`). A full slot, readable or not,
+  needs a second press (armed); a readable slot keeps its name, an unreadable one gets the
+  default name (`src/app/state.py`).
 - Load: `AppState.load_slot` -> `save.from_data` validates before mutating, refuses bad files
   (`SaveFormatError`; slot shown as "Can't read"), then `_apply_session`, clears explain,
   effects, timer; restores the saved pause state.
@@ -24,7 +24,8 @@
 Press S (or the floppy icon top right). The dialog lists three slots; Save writes the current
 game, Load replaces it, Rename edits the label. Esc or S closes it, except: with
 "Overwrite?" armed, Esc only disarms (a second Esc closes) while S still closes; while
-renaming, Esc or S only cancels the rename and the dialog stays open (Esc twice closes).
+renaming, Esc cancels the rename and the dialog stays open (Esc twice closes); S is typed
+into the name like any other letter.
 
 ## Driving it with the verify harness
 

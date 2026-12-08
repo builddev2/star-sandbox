@@ -26,7 +26,7 @@
   (`src/maneuver.py`); Up/Down pick a row, Left/Right step it; `fly.hohmann` / M,
   `fly.direct` / A, `fly.clear` / N, `fly.refuel`. Hohmann/direct: not driven.
 - Measure (`MeasureTool`): click A, X then click B -> readout "Apart ..."
-  (`readout_lines`), P / `measure.time` starts `AppState.start_timer` (`src/measure.py`),
+  (`readout_lines`), P / `measure.time` starts `AppState.start_timer` (`src/app/state.py`),
   `measure.stop` ends it.
 - Undo: the game has none; `undo` records its absence.
 
@@ -61,8 +61,8 @@ Measure shows the ruler readout at the top-left overlay.
   apart and away from the UI, which depends on window size (`config.open_display`).
 - Hotkeys do not inherit a control's `enabled=False` (CLAUDE.md): a key path must repeat the
   precondition; a flow that only clicks buttons misses key-only bugs, so flows use both.
-- `body.follow` toggles (`toggle_follow`, `src/app/ui.py`), but F only turns follow on
-  (`follow_selected`, `src/app/input.py`): F twice leaves follow on, the button twice turns
+- `body.follow` toggles (`toggle_follow`, `src/app/state.py`), but F only turns follow on
+  (`follow_selected`, `src/app/state.py`): F twice leaves follow on, the button twice turns
   it off.
 - Overlay lines are cut to the view by `src/render/clip.py` (Liang-Barsky
   `clip.draw_polyline` / `clip.draw_segment`): Throw's aim conic, Fly's predicted paths,
@@ -72,4 +72,4 @@ Measure shows the ruler readout at the top-left overlay.
   Throw / Fly / Measure target rings (`src/app/tools.py`) and trails
   (`WorldRenderer._draw_trails`, `src/render/draw.py`; only a whole-trail bbox reject). No
   verify screenshot frames a zoomed overlay, so this is covered by `tests/test_line_clip.py`
-  under `verify.sh --full`, not by cmp-screens.
+  under `verify.sh --full` and CI's `tests-no-numba` job (numpy path), not by cmp-screens.

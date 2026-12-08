@@ -7,18 +7,19 @@
   `view.grid` / G, `view.window` / W, `view.fullscreen` / Cmd+F, `view.help` / `?`. Keys are
   routed in `src/app/input.py`; Cmd/Ctrl+F also works while a dialog is up.
 - Display buttons need a `DisplayContext` (`NEEDS_DISPLAY`): `view.grid` is enabled only when
-  `ctx.usable_grids` has more than one entry (`AppState.cycle_grid`); `view.window` steps the
-  window through `config.WINDOW_FRACTIONS` (Full width, Two thirds, Half screen, One third;
-  opens at Two thirds) via `AppState.cycle_window_size`; `view.fullscreen` calls
-  `ctx.toggle_fullscreen`. `App.step_once` rebuilds the pixel-sized stack when the buffer
-  changes shape.
+  `ctx.usable_grids` has more than one entry (`UiLayer._build_view_buttons`, `src/app/ui.py`);
+  `view.window` steps the window through `config.WINDOW_FRACTIONS` (Full width, Two thirds,
+  Half screen, One third; opens at Two thirds) via `AppState.cycle_window_size`;
+  `view.fullscreen` calls `ctx.toggle_fullscreen`. `App.step_once` rebuilds the pixel-sized
+  stack when the buffer changes shape.
 - Zoom cluster, bottom right (`_build_zoom_cluster`): `view.zoom` (payload +1 / -1, keys
   `+`/`=` and `-`), `view.zoom_slider` (click or drag on the track ->
   `Camera.set_zoom_fraction`), `view.home` / H (`Camera.reset_view`). The mouse wheel zooms
   about the cursor (`input.py`), or scrolls the Bodies list when the cursor is over a panel
   (`UiLayer.on_event`).
 - Help: `view.help` or `?` opens the shortcut panel (`hud.draw_help`); its close button, Esc,
-  or any click outside it closes it, and that click does nothing else.
+  or any left-click that is not the close button closes it (inside the panel too), and that
+  click does nothing else.
 - Explain panel (`src/render/explain.py` `ExplainPanel`, recorded by `ExplainRecorder` in
   `src/app/state.py`, built from `src/explain.py`): after an edit burst settles
   (`SETTLE_MS` 350 ms of quiet) a "WHAT CHANGED" panel appears at `widgets.overlay_x`;
