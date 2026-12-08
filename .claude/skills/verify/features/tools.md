@@ -61,9 +61,15 @@ Measure shows the ruler readout at the top-left overlay.
   apart and away from the UI, which depends on window size (`config.open_display`).
 - Hotkeys do not inherit a control's `enabled=False` (CLAUDE.md): a key path must repeat the
   precondition; a flow that only clicks buttons misses key-only bugs, so flows use both.
-- `body.follow` toggles (`toggle_follow`, `src/app/state.py`), but F only turns follow on
-  (`follow_selected`, `src/app/state.py`): F twice leaves follow on, the button twice turns
-  it off.
+- `body.follow` and F both toggle follow (`toggle_follow`, `src/app/state.py` :364; F at
+  `src/app/input.py` :74): a second press of either turns follow off. `follow_selected`
+  (`src/app/state.py` :360) only turns it on.
+- Edit on a craft: a craft has no edit fields (`edit_fields`, `src/edits.py` :65), so
+  Left/Right/drag (`EditTool._scrub`, `src/app/tools.py` :770) and K (`EditTool._toggle_lock`,
+  `src/app/tools.py` :685) do nothing, and `controls()` clamps `field_index` at 0
+  (`src/app/tools.py` :601). Covered by `tests/test_tools_edit.py`, not by a flow.
+- Asteroid's `throw.preset` button shows no hotkey (`LaunchPreset(None, "Asteroid", ...)` and
+  `PRESET_KEYS`, `src/app/tools.py` :199, :209); presets 2-6 show 2-6.
 - Overlay lines are cut to the view by `src/render/clip.py` (Liang-Barsky
   `clip.draw_polyline` / `clip.draw_segment`): Throw's aim conic, Fly's predicted paths,
   comparison and assist arrows, and the Measure ruler. An off-screen Fly burn-node marker is
