@@ -25,7 +25,8 @@ Source anchors used throughout: `src/app/main.py` (App, step_once, run), `src/ap
 `src/app/tools.py` (tool classes, `TOOLS`), `src/app/state.py` (AppState: scenarios, time,
 dialogs, saves, quit), `src/app/saves.py`, `src/save.py`, `src/collisions.py`,
 `src/destruction.py`, `src/sim.py`, `src/fastkernels.py`, `src/_jitkernels.py`,
-`src/scenarios.py`, `src/render/explain.py`, `src/app/config.py` (window sizes).
+`src/scenarios.py`, `src/render/explain.py`, `src/render/clip.py` (overlay line clipping),
+`src/app/config.py` (window sizes).
 
 ## Maintenance
 

@@ -11,9 +11,10 @@
   Del or Backspace (`AppState.delete_selected`), `body.stop` / 0, `body.follow` / F,
   `body.flyto` (double-click).
 - Throw (`LaunchTool`): presets `PRESETS` in `src/app/tools.py` (Asteroid, Rocky planet, Ice
-  planet, Gas giant, Star, Black hole) by `throw.preset` payload 0-5 or keys 2-6 while in
-  Throw; drag-release aims and spawns (`LaunchTool._launch`); click without drag spawns at
-  rest; `throw.circular`, `throw.target` / X. Star / Black hole presets: not driven.
+  planet, Gas giant, Star, Black hole) by `throw.preset` payload 0-5, or keys 2-6 while in
+  Throw for presets 1-5 (Rocky planet..Black hole; Asteroid has no key there); drag-release
+  aims and spawns (`LaunchTool._launch`); click without drag spawns at rest;
+  `throw.circular`, `throw.target` / X. Star / Black hole presets: not driven.
 - Edit (`EditTool`): `edit.field` rows, `edit.step` (+/-, payload `(field, +-notches)`),
   Up/Down pick a row and Left/Right step it, `edit.lock` (payload field) / K on the picked row,
   `edit.unlock_all` / U, `edit.collapse` / C (enabled for stars only; a hole gets no
@@ -52,10 +53,23 @@ Measure shows the ruler readout at the top-left overlay.
 
 ## Gotchas
 
-- Inside Throw, keys 2-6 are presets (`LaunchTool.on_event`): press 1 first to switch tools.
+- Inside Throw, keys 2-6 are presets 1-5 (`LaunchTool.on_event`): key 2 is Rocky planet, not
+  Asteroid; key 1 is not consumed and switches to Look, so press 1 first to switch tools.
 - Interface first, then tool, then globals (`src/app/input.py`): a click on a button never
   aims a throw; a click must avoid `app.ui.blocks(pos)` to reach the tool.
 - `measure` picks bodies by screen position (`H.isolated_bodies`): it needs two bodies 24 px
   apart and away from the UI, which depends on window size (`config.open_display`).
 - Hotkeys do not inherit a control's `enabled=False` (CLAUDE.md): a key path must repeat the
   precondition; a flow that only clicks buttons misses key-only bugs, so flows use both.
+- `body.follow` toggles (`toggle_follow`, `src/app/ui.py`), but F only turns follow on
+  (`follow_selected`, `src/app/input.py`): F twice leaves follow on, the button twice turns
+  it off.
+- Overlay lines are cut to the view by `src/render/clip.py` (Liang-Barsky
+  `clip.draw_polyline` / `clip.draw_segment`): Throw's aim conic, Fly's predicted paths,
+  comparison and assist arrows, and the Measure ruler. An off-screen Fly burn-node marker is
+  omitted (`clip.point`), not moved to the edge. This replaced a per-axis +-32000 clamp that
+  bent lines leaving the screen. Still unclipped (raw `int(world_to_screen)` to pygame): the
+  Throw / Fly / Measure target rings (`src/app/tools.py`) and trails
+  (`WorldRenderer._draw_trails`, `src/render/draw.py`; only a whole-trail bbox reject). No
+  verify screenshot frames a zoomed overlay, so this is covered by `tests/test_line_clip.py`
+  under `verify.sh --full`, not by cmp-screens.
