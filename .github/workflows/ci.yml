@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify-quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-fast.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-fast.txt
+
+      - name: Verify (quick, numba + numpy)
+        env:
+          VERIFY_PY: python
+        run: .claude/skills/verify/scripts/verify.sh --quick --out "$RUNNER_TEMP/verify"
+
+      - name: Upload verify evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-evidence
+          path: ${{ runner.temp }}/verify
+          retention-days: 7
+          if-no-files-found: ignore
+
+  tests-no-numba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STARSANDBOX_NO_NUMBA: "1"
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-fast.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-fast.txt
+
+      - name: pytest (numpy kernel path)
+        run: |
+          rc=0
+          python -m pytest -q -rs tests -p no:cacheprovider | tee "$RUNNER_TEMP/pytest.log" || rc=$?
+          summary=$(tail -n 1 "$RUNNER_TEMP/pytest.log")
+          echo "::notice title=pytest (STARSANDBOX_NO_NUMBA=1)::${summary}"
+          printf '%s\n\n%s\n' "### pytest (STARSANDBOX_NO_NUMBA=1)" "\`${summary}\`" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
