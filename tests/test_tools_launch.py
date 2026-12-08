@@ -7,6 +7,8 @@ import numpy as np
 import pygame
 import pytest
 
+from src.app.tools import PRESETS
+
 
 @pytest.fixture(scope="module", autouse=True)
 def _pygame():
@@ -264,7 +266,8 @@ def test_every_preset_is_a_button_with_its_number_on_it(state):
     rows = state.tool.controls(state, Metrics(PixelFont(18), 1000, 700))
     presets = [c for row in rows for c in row if c.id == "throw.preset"]
     assert [c.label for c in presets] == [p.label for p in PRESETS]
-    assert [c.hotkey for c in presets] == [str(p.key) for p in PRESETS]
+    assert [c.hotkey for c in presets] == ["" if p.key is None else str(p.key)
+                                           for p in PRESETS]
 
 
 def test_clicking_a_preset_button_selects_it(state):
@@ -276,6 +279,24 @@ def test_clicking_a_preset_button_selects_it(state):
     assert state.tool.perform(gas, state)
     assert state.tool.preset_index == gas.payload
     assert state.tool.controls(state, Metrics(PixelFont(18), 1000, 700))
+
+
+@pytest.mark.parametrize("index", range(len(PRESETS)))
+def test_every_advertised_preset_hotkey_picks_that_preset(state, index):
+    from src.app.input import handle_event
+    from src.app.tools import LaunchTool
+    from src.render.pixelfont import PixelFont
+    from src.render.widgets import Metrics
+    rows = state.tool.controls(state, Metrics(PixelFont(18), 1000, 700))
+    control = next(c for row in rows for c in row
+                   if c.id == "throw.preset" and c.payload == index)
+    if not control.hotkey:
+        pytest.skip("%s advertises no hotkey" % control.label)
+    state.tool.preset_index = (index + 1) % len(PRESETS)
+    key = pygame.key.key_code(control.hotkey)
+    handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0), state, None)
+    assert isinstance(state.tool, LaunchTool)
+    assert state.tool.preset_index == control.payload
 
 
 def test_the_circular_button_latches_what_holding_shift_does(state):
