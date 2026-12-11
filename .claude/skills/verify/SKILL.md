@@ -44,7 +44,7 @@ row carries the failing lines of its log. Feature-by-feature detail: `features/R
 
 ## Doctor
 
-`scripts/doctor.py --repo .` -- read-only; verify.sh runs it first. Checks python, deps
+`"${VERIFY_PY:-python3}" scripts/doctor.py --repo .` -- read-only; verify.sh runs it first. Checks python, deps
 (pygame must be **-ce**), SDL dummy driver, App constructs + steps, numba path
 (`fastkernels.warm_up()` -> `ready`, in a child), numpy path (`STARSANDBOX_NO_NUMBA=1` ->
 `disabled`), numba cache present (`src/__pycache__/_jitkernels.*.nbi`; cold = several s of
@@ -108,6 +108,10 @@ evidence; delete `/tmp/star-sandbox-verify/*` yourself when done. Never `pkill p
 the machine runs other people's processes.
 
 ## Helpers (all in `scripts/`, all take the tree as `--repo`, default git toplevel)
+
+Run the `.py` helpers through the interpreter (`"${VERIFY_PY:-python3}" scripts/X.py`): their
+`#!/usr/bin/env python` shebang fails with `env: 'python': No such file or directory` on a host
+that has only `python3`, and a bare system python lacks pygame anyway.
 
 | script | invocation | does |
 |---|---|---|
