@@ -23,9 +23,10 @@
   flow.
 - Fly (`FlyTool`): `fly.launch` spawns a craft beside the selected body (`FlyTool._launch`);
   `fly.when` / `fly.prograde` / `fly.radial` steppers build a `Maneuver` plan
-  (`src/maneuver.py`); Up/Down pick a row, Left/Right step it; `fly.hohmann` / M,
-  `fly.direct` / A, `fly.clear` / N, `fly.refuel`. Hohmann/direct: not driven.
-- Measure (`MeasureTool`): click A, X then click B -> readout "Apart ..."
+  (`src/maneuver.py`); Up/Down pick a row, Left/Right step it; `fly.target` / X then click a
+  body (approach readout); `fly.hohmann` / M, `fly.direct` / A, `fly.clear` / N,
+  `fly.refuel`. Target/Hohmann/direct: not driven.
+- Measure (`MeasureTool`): click A, `measure.target` / X then click B -> readout "Apart ..."
   (`readout_lines`), P / `measure.time` starts `AppState.start_timer` (`src/app/state.py`),
   `measure.stop` ends it.
 - Undo: the game has none; `undo` records its absence.
@@ -69,7 +70,7 @@ Measure shows the ruler readout at the top-left overlay.
   `src/app/tools.py` :685) do nothing, and `controls()` clamps `field_index` at 0
   (`src/app/tools.py` :601). Covered by `tests/test_tools_edit.py`, not by a flow.
 - Asteroid's `throw.preset` button shows no hotkey (`LaunchPreset(None, "Asteroid", ...)` and
-  `PRESET_KEYS`, `src/app/tools.py` :199, :209); presets 2-6 show 2-6.
+  `PRESET_KEYS`, `src/app/tools.py` :199, :209); the other five presets (Rocky planet..Black hole) show keys 2-6.
 - Overlay lines are cut to the view by `src/render/clip.py` (Liang-Barsky
   `clip.draw_polyline` / `clip.draw_segment`): Throw's aim conic, Fly's predicted paths,
   comparison and assist arrows, and the Measure ruler. An off-screen Fly burn-node marker is
